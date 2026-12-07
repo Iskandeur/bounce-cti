@@ -198,15 +198,21 @@ def test_attribution_figures():
     assert skipped and f"records {skipped.group(1)} OpenCTI lookups skipped for lack of an API key" in PROSE
 
 
-def test_person_nodes_are_not_all_redacted():
+def test_person_nodes_are_all_redacted():
     people = [n for n in NODES if n["type"] == "person"]
-    redacted = [n for n in people if n["value"].startswith("[")]
-    assert len(people) == 2 and len(redacted) == 1
+    redacted = [n for n in people if n["value"].startswith("[") and n["value"].endswith("redacted]")]
+    assert len(people) == 2 and len(redacted) == 2
+    assert len({n["value"] for n in people}) == 2
     assert all(_edges(n["value"], "attributed_to", "MuddyWater") for n in people)
-    assert "Only the domain registrant's name and email are replaced by a placeholder." in PROSE
+    assert "The names of both `person` nodes are replaced by placeholders" in PROSE
     assert "Both `person` nodes carry the `muddywater` tag" in PROSE
-    # The guide points at the name without repeating it.
-    assert all(n["value"] not in DOC for n in people if n not in redacted)
+    # The placeholder stands wherever the file repeated the name: here a tag
+    # of a `hash` node and the evidence of the edges that reach the node.
+    signer = next(n for n in people if n["source"] == "virustotal")
+    assert any(signer["value"] in n["tags"] for n in NODES if n["type"] == "hash")
+    signed = [e for e in EDGES if e["dst"] == signer["id"] and e["relation"] == "signed_by"]
+    assert signed and all(signer["value"] in e["evidence"] for e in signed)
+    assert "a tag of a `hash` node" in PROSE
 
 
 def test_report_figures():

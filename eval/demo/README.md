@@ -29,7 +29,12 @@ python3 eval/demo_export.py <inv_id> case02 --db data/bounce.db --dotenv .env \
   --label "Eval case 2: one malware hash, no other input" --forbid <name>
 ```
 
-`--forbid` (repeatable, case-insensitive) is for names that must never appear
+Both ways replace the name of every `person` node by a placeholder, wherever
+the snapshot repeats it (tags, edge evidence, report, timeline), and the
+addresses in its `metadata.emails` (`redact_people` in
+`backend/demo_snapshot.py`). That covers names the agent put in a `person`
+node, not a name it only wrote in prose: `--forbid` (repeatable,
+case-insensitive) is for those, and for any name that must never appear
 on a public page. Read every warning before committing: a credential shape in
 threat data is usually a phishing URL's own token, but look.
 
@@ -46,6 +51,6 @@ This repository is public: a committed snapshot is readable by anyone, so run
 the checks above before committing, not after. CI re-checks every committed
 file (`backend/tests/test_committed_demo_snapshots.py`): a name the demo build
 would skip, a field `from_view` strips, an event not in its reduced form, an
-edge pointing outside the graph, or a secret of the CI environment fails the
+edge pointing outside the graph, a `person` node that is not a placeholder, or a secret of the CI environment fails the
 gate. With several snapshots, the page shows a case picker. The page itself goes up only
 when `.github/workflows/demo-pages.yml` is run by hand (GitHub Pages).
