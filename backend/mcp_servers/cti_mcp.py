@@ -350,19 +350,19 @@ async def shodan_search(query: str, page: int = 1) -> dict:
 @mcp.tool()
 async def otx_domain(domain: str) -> dict:
     """AlienVault OTX domain general report."""
-    return await _src("otx").otx_domain(domain)
+    return with_hints("otx_domain", await _src("otx").otx_domain(domain), domain)
 
 
 @mcp.tool()
 async def otx_ip(ip: str) -> dict:
     """AlienVault OTX IP general report."""
-    return await _src("otx").otx_ip(ip)
+    return with_hints("otx_ip", await _src("otx").otx_ip(ip), ip)
 
 
 @mcp.tool()
 async def otx_file(hash: str) -> dict:
     """AlienVault OTX file general report."""
-    return await _src("otx").otx_file(hash)
+    return with_hints("otx_file", await _src("otx").otx_file(hash), hash)
 
 
 @mcp.tool()
