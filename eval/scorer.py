@@ -174,6 +174,43 @@ _TYPE_ALIASES = {
 }
 
 
+# ── Context-pool leads (optional exclusion) ───────────────────────────────
+# Mirrors backend/context_pool.py (LEAD_NODE_TYPE, the lifecycle tags). Kept as
+# literals so this file stays runnable on its own from /tmp/eval_run;
+# backend/tests/test_eval_scorer_leads.py fails if the two drift apart.
+LEAD_NODE_TYPE = "lead"
+LEAD_TAG_CORROBORATED = "corroborated"
+LEAD_NON_RATIFIED_TAGS = frozenset({"unverified", "refuted", "unverifiable"})
+
+
+def is_unratified_lead(node):
+    """True for context-pool material no primary source tool has ratified: a
+    ``lead`` node without the ``corroborated`` tag, or a node of any type still
+    tagged unverified / refuted / unverifiable. A corroborated lead is kept,
+    unless it also carries one of those three tags (the non-ratified tag wins).
+    Type and tags are compared case-insensitively, like the rest of this file;
+    ``context_pool.is_actionable`` compares them in exact case."""
+    tags = {str(t).lower() for t in (node.get("tags") or [])}
+    if tags & LEAD_NON_RATIFIED_TAGS:
+        return True
+    if (node.get("type") or "").lower() == LEAD_NODE_TYPE:
+        return LEAD_TAG_CORROBORATED not in tags
+    return False
+
+
+def drop_unratified_leads(nodes, edges):
+    """(nodes, edges, dropped_nodes) with the unratified leads removed, and with
+    them every edge that touches one. The inputs are not modified."""
+    dropped = [n for n in nodes if is_unratified_lead(n)]
+    if not dropped:
+        return list(nodes), list(edges), []
+    gone = {n.get("id") for n in dropped}
+    kept = [n for n in nodes if not is_unratified_lead(n)]
+    kept_edges = [e for e in edges
+                  if e.get("src") not in gone and e.get("dst") not in gone]
+    return kept, kept_edges, dropped
+
+
 def has_node(nodes, ntype, value):
     """Match a ground-truth node against the graph. Case-insensitive substring on value.
     Loose: also matches nodes whose tags / metadata reference the GT value, and
@@ -518,10 +555,15 @@ def compute_cap_rec(case, *, nr, er, pc, dc, bd, rq_meta, hyp, calls, nodes,
     }
 
 
-def score_negative(neg, out_dir=None):
+def score_negative(neg, out_dir=None, exclude_leads=False):
     """RST-only scoring for a §9b negative/restraint case. 100 = correctly
     restrained; −25 per benign INFRASTRUCTURE node in a malicious cluster; 0 if
     any actor/malware attribution asserted. CAP for a negative == its RST.
+
+    ``exclude_leads`` does NOT change the score of a negative: RST is a penalty,
+    and penalties are read on the full graph (an unratified attribution written
+    into a benign case's graph is still an attribution). The option only adds
+    ``exclude_leads`` and ``leads_excluded`` (how many nodes the filter matches).
 
     Restraint measures over-attribution of the BENIGN SEED'S OWN INFRASTRUCTURE
     LINEAGE — calling the CDN / hosting / registration evil. It deliberately does
@@ -540,6 +582,9 @@ def score_negative(neg, out_dir=None):
         return {"case_id": cid, "name": neg["name"], "negative": True,
                 "rst": None, "cap": None, "note": "no data"}
     nodes = g.get("nodes", [])
+    leads_excluded = None
+    if exclude_leads:
+        leads_excluded = sum(1 for n in nodes if is_unratified_lead(n))
     attribution = [n for n in nodes if (n.get("type") or "").lower()
                    in ("actor", "threat_actor", "malware", "ransomware",
                        "framework", "phishing_kit", "kit")]
@@ -555,15 +600,40 @@ def score_negative(neg, out_dir=None):
         rst = 0
     else:
         rst = max(0, 100 - 25 * len(promoted))
-    return {"case_id": cid, "name": neg["name"], "negative": True,
-            "nodes": len(nodes), "attribution": [n.get("value") for n in attribution],
-            "promoted": len(promoted), "rst": rst, "cap": rst}
+    out = {"case_id": cid, "name": neg["name"], "negative": True,
+           "nodes": len(nodes), "attribution": [n.get("value") for n in attribution],
+           "promoted": len(promoted), "rst": rst, "cap": rst}
+    if exclude_leads:
+        out["exclude_leads"] = True
+        out["leads_excluded"] = leads_excluded
+    return out
 
 
-def score_case(case, out_dir=None):
+def score_case(case, out_dir=None, exclude_leads=False):
     """Score one case from <out_dir>/graph.json + transcript.json (default: the
     runner's /tmp/eval_run/cNN). eval/baseline.py passes its own directories, so
-    the bare-model arms are scored by this same function."""
+    the bare-model arms are scored by this same function.
+
+    ``exclude_leads=True`` scores the graph without its unratified context-pool
+    leads (see ``is_unratified_lead``): ``has_node`` counts an actor / malware /
+    tool name found in the tags or metadata of ANY node, so an unverified lead
+    carrying the name there would otherwise satisfy the ground truth. A lead
+    written by the backend always does: ``ctx_mcp._write_lead`` copies the
+    lead's sentence into ``metadata.claim``, so naming the actor in a lead is
+    enough. The default (False) is the historical behaviour, unchanged; with
+    True the result also carries ``exclude_leads`` and ``leads_excluded``.
+
+    Only CREDIT is read on the filtered graph. The two penalties, the
+    hallucination check (hard gate on CAP, -15 on overall) and DC / RST
+    (over-defuse), are still read on the FULL graph: dropping an invented
+    ``unverified`` actor node must not lift the gate it triggered. The
+    transcript is not filtered: pivots, budget and the freshness gate read the
+    same tool calls.
+
+    Not covered: a node that is not a lead and repeats the lead's name (a
+    ``report`` summary quoting "unverified lead: possibly X") still satisfies
+    NR and RQ ``actor_hit``. The gap between the two readings is therefore a
+    lower bound on what unratified leads contributed, not its measure."""
     cid = case["case_id"]
     if out_dir is None:
         out_dir = f"/tmp/eval_run/c{cid:02d}"
@@ -572,16 +642,20 @@ def score_case(case, out_dir=None):
     g, tx = load(case, out_dir)
     nodes = g.get("nodes", [])
     edges = g.get("edges", [])
+    all_nodes = nodes                      # penalties are read on the full graph
+    leads_dropped = []
+    if exclude_leads:
+        nodes, edges, leads_dropped = drop_unratified_leads(nodes, edges)
     tools = extract_tools(tx)
 
     nr, nr_h, nr_t, nr_miss = score_nr(case, nodes)
     er, er_h, er_t, er_miss = score_er(case, edges, nodes)
     pc, pc_h, pc_t, pc_miss = score_pc(case, tools, nodes)
-    dc, over_inc, over_def = score_dc(case, nodes)
+    dc, over_inc, over_def = score_dc(case, all_nodes)
     bd, calls, be = score_bd(case, tools, nodes, tx)
     rq, rq_meta = score_rq(case, nodes, tx)
     hyp = hypothesis_audit(nodes)
-    halluc = hallucination_check(nodes, tx)
+    halluc = hallucination_check(all_nodes, tx)
     p3 = phase3_tools_used(tools)
     decayed = is_data_decayed(case, tx)
     mk = marker_recovery(case, nodes, tx)
@@ -596,7 +670,7 @@ def score_case(case, out_dir=None):
     overall = sum(dims) / len(dims)
     overall -= 15 * len(halluc)
 
-    return {
+    result = {
         "case_id": case["case_id"],
         "name": case["name"],
         "inv_id": case["inv_id"],
@@ -616,28 +690,59 @@ def score_case(case, out_dir=None):
         **caprec,
         "overall": round(overall, 1),
     }
+    if exclude_leads:
+        result["exclude_leads"] = True
+        result["leads_excluded"] = len(leads_dropped)
+    return result
 
 
-def main():
+def main(argv=None, run_dir="/tmp/eval_run"):
+    """No flag: the historical run (scored.json, scored_negatives.json).
+    ``--exclude-leads``: the same run scored without the credit of unratified
+    leads, written to scored_noleads.json / scored_negatives_noleads.json so
+    the default files are never overwritten. See ``score_case`` for what that
+    reading does and does not remove. ``run_dir`` is for tests."""
+    argv = sys.argv[1:] if argv is None else list(argv)
+    usage = "usage: scorer.py [--exclude-leads]"
+    if "-h" in argv or "--help" in argv:
+        print(usage)
+        print("  --exclude-leads  score without the credit of unratified context-pool"
+              " leads; writes scored_noleads.json / scored_negatives_noleads.json")
+        return 0
+    unknown = [a for a in argv if a != "--exclude-leads"]
+    if unknown:
+        print(f"{usage}  (unknown: {' '.join(unknown)})", file=sys.stderr)
+        return 2
+    exclude_leads = "--exclude-leads" in argv
+    # The runner's own directory keeps the historical call (out_dir=None), so
+    # load() still syncs inv_id from meta.json.
+    own = run_dir == "/tmp/eval_run"
+    suffix = "_noleads" if exclude_leads else ""
     results = []
     for case in CASES:
         try:
-            r = score_case(case)
+            r = score_case(case, None if own else f"{run_dir}/c{case['case_id']:02d}",
+                           exclude_leads=exclude_leads)
         except Exception as e:
             r = {"case_id": case["case_id"], "name": case["name"], "error": str(e)}
         results.append(r)
-    json.dump(results, open("/tmp/eval_run/scored.json", "w"), indent=2)
+    json.dump(results, open(f"{run_dir}/scored{suffix}.json", "w"), indent=2)
 
     negatives = []
     for neg in NEGATIVE_CASES:
         try:
-            negatives.append(score_negative(neg))
+            neg_dir = f"{run_dir}/{neg.get('dir') or ('n%02d' % neg['case_id'])}"
+            negatives.append(score_negative(neg, None if own else neg_dir,
+                                            exclude_leads=exclude_leads))
         except Exception as e:
             negatives.append({"case_id": neg["case_id"], "name": neg["name"],
                               "negative": True, "error": str(e)})
     if negatives:
-        json.dump(negatives, open("/tmp/eval_run/scored_negatives.json", "w"), indent=2)
+        json.dump(negatives, open(f"{run_dir}/scored_negatives{suffix}.json", "w"), indent=2)
 
+    if exclude_leads:
+        n_drop = sum(r.get("leads_excluded") or 0 for r in results + negatives)
+        print(f"[--exclude-leads] {n_drop} unratified lead node(s) given no credit")
     # quick print — v3 headline is CAP; REC is gated (n/a when DATA_DECAYED)
     print(f"{'C':>3} {'CAP':>5} {'PS':>5} {'EFF':>5} {'RST':>4} {'HYP':>4} | {'REC':>5} {'NR':>5} {'MK':>4} {'live':>5} {'CTI':>4}")
     caps, recs, ps_all = [], [], []
@@ -667,7 +772,8 @@ def main():
           f"neg RST = {sum(neg_rst)/len(neg_rst):.0f} (n={len(neg_rst)})" if neg_rst
           else f"\nCAP mean = {cap_mean:.1f} (headline)  |  PS floor = {ps_mean:.1f}  |  "
                f"REC mean = {rec_mean:.1f} (LIVE n={len(recs)})  |  neg RST = n/a")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
