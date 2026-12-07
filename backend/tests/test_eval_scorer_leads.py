@@ -3,10 +3,12 @@
 ``has_node`` counts an actor / malware / tool name as found when it appears in
 the tags or the metadata of ANY node. A context-pool lead nobody ratified
 ("this is probably MuddyWater", source: parametric memory) therefore satisfies
-the ground truth by carrying the name in its metadata (``subject``) or a tag;
-its free-text value alone does not count. ``exclude_leads`` scores the same
-graph without that material. These tests run offline on synthetic graphs: they
-pin what the option removes, what it keeps, and that the default is untouched.
+the ground truth on its own: the backend copies the lead's sentence into
+``metadata.claim`` (``ctx_mcp._write_lead``), so naming the actor in the lead
+is enough. ``exclude_leads`` withdraws the credit of that material; penalties
+(hallucination gate, DC / RST) are still read on the full graph. These tests
+run offline on synthetic graphs: they pin what the option removes, what it
+keeps, what it does NOT cover, and that the default is untouched.
 """
 import copy
 import json
@@ -39,9 +41,13 @@ def _graph(*extra_nodes, edges=()):
     return {"nodes": nodes, "edges": list(edges)}
 
 
-def _lead(i, tag, text=None):
-    return _node(i, cp.LEAD_NODE_TYPE, text or f"this sample is probably {ACTOR}",
-                 tags=[tag], metadata={"claim_type": "affiliation", "subject": ACTOR},
+def _lead(i, *tags, text=None):
+    # Shape of ctx_mcp._write_lead: value == metadata.claim, subject = what the
+    # claim is about (here the seed, NOT the actor: only the sentence names it).
+    claim = text or f"this sample is probably {ACTOR}"
+    return _node(i, cp.LEAD_NODE_TYPE, claim, tags=list(tags),
+                 metadata={"claim": claim, "subject": SEED,
+                           "claim_type": "affiliation", "tier": "context_pool"},
                  source=cp.SOURCE_PARAMETRIC)
 
 
@@ -81,12 +87,66 @@ def test_an_unverified_lead_that_cites_the_actor_counts_by_default_and_not_with_
     assert without["nodes"] == with_lead["nodes"] - 1
 
 
-def test_the_name_in_the_free_text_of_a_lead_alone_does_not_count(tmp_path):
-    # Scope of the weakness: tags and metadata, not the lead's sentence.
-    lead = _node(1, cp.LEAD_NODE_TYPE, f"this sample is probably {ACTOR}",
+def test_the_sentence_of_a_backend_shaped_lead_is_enough_to_count(tmp_path):
+    # _lead() names the actor only in its sentence (value == metadata.claim,
+    # subject = the seed): that is the shape the backend writes, and it counts.
+    lead = _lead(1, cp.TAG_UNVERIFIED)
+    assert ACTOR not in lead["metadata"]["subject"] and ACTOR not in lead["tags"]
+    assert f"actor:{ACTOR[:30]}" not in _score(tmp_path, _graph(lead))["nr_missing"]
+    # Only a node the backend never writes (sentence in value, not in metadata)
+    # escapes the matcher: has_node does not read the value of a foreign type.
+    bare = _node(1, cp.LEAD_NODE_TYPE, f"this sample is probably {ACTOR}",
                  tags=[cp.TAG_UNVERIFIED], metadata={"claim_type": "affiliation"},
                  source=cp.SOURCE_PARAMETRIC)
-    assert f"actor:{ACTOR[:30]}" in _score(tmp_path, _graph(lead))["nr_missing"]
+    assert f"actor:{ACTOR[:30]}" in _score(tmp_path / "bare", _graph(bare))["nr_missing"]
+
+
+def test_a_report_that_repeats_the_lead_still_counts_with_the_option(tmp_path):
+    # Limit of the option: the name copied into a non-lead node (the summary
+    # report) keeps satisfying NR and RQ actor_hit. The gap between the two
+    # readings is a lower bound, not the measure.
+    report = _node(2, "report", "investigation_summary",
+                   metadata={"summary": f"Unverified lead: possibly {ACTOR}, not corroborated."})
+    g = _graph(_lead(1, cp.TAG_UNVERIFIED), report)
+    default = _score(tmp_path, g)
+    strict = _score(tmp_path, g, exclude_leads=True)
+    assert strict["leads_excluded"] == 1
+    assert f"actor:{ACTOR[:30]}" not in strict["nr_missing"]
+    assert strict["nr_hits"] == default["nr_hits"]
+    assert strict["rq_meta"]["actor_hit"] is True
+
+
+def test_the_option_does_not_lift_the_hallucination_gate(tmp_path):
+    # An invented actor node tagged unverified, absent from the transcript: the
+    # penalty is read on the full graph, so the option cannot raise CAP.
+    invented = _node(1, "actor", "ZzzInventedGroup", tags=[cp.TAG_UNVERIFIED], source="")
+    g = _graph(invented)
+    default = _score(tmp_path, g)
+    strict = _score(tmp_path, g, exclude_leads=True)
+    assert default["hallucinations"] == [["actor", "ZzzInventedGroup"]] and default["cap"] == 0.0
+    assert strict["hallucinations"] == default["hallucinations"]
+    assert strict["cap"] == 0.0 and strict["overall"] <= default["overall"]
+    assert strict["leads_excluded"] == 1
+
+
+def test_the_option_does_not_lift_an_over_defuse(tmp_path):
+    gt_value = next(v for _, v in CASE2["gt_nodes"] if not v.startswith("*"))
+    defused = _node(1, "domain", gt_value, tags=["defused", cp.TAG_UNVERIFIED])
+    g = _graph(defused)
+    default = _score(tmp_path, g)
+    strict = _score(tmp_path, g, exclude_leads=True)
+    assert default["over_defuse"] == 1 and default["rst"] == 85
+    assert strict["over_defuse"] == 1 and strict["rst"] == 85
+    assert strict["cap"] <= default["cap"]
+
+
+def test_a_non_ratified_tag_wins_over_corroborated_and_case_is_ignored():
+    both = _lead(1, cp.TAG_CORROBORATED, cp.TAG_UNVERIFIED)
+    assert scorer.is_unratified_lead(both) is True
+    # Second gap with the backend: the scorer lowercases, is_actionable does not.
+    shouting = _node(2, "domain", "observed.example", tags=["Unverified"])
+    assert scorer.is_unratified_lead(shouting) is True
+    assert cp.is_actionable(shouting) is True
 
 
 def test_a_corroborated_lead_is_kept(tmp_path):
@@ -153,7 +213,7 @@ def test_the_filter_does_not_modify_its_input():
     assert (nodes, edges) == snap
 
 
-def test_a_negative_case_ignores_an_unratified_attribution_only_with_the_option(tmp_path):
+def test_a_negative_case_keeps_its_penalty_with_the_option(tmp_path):
     neg = dict(scorer.NEGATIVE_CASES[0])
     g = {"nodes": [_node(0, "domain", "benign.example"),
                    _node(1, "threat_actor", "SomeActor", tags=[cp.TAG_UNVERIFIED],
@@ -162,9 +222,41 @@ def test_a_negative_case_ignores_an_unratified_attribution_only_with_the_option(
     default = scorer.score_negative(neg, d)
     strict = scorer.score_negative(neg, d, exclude_leads=True)
     assert default["rst"] == 0 and "leads_excluded" not in default
-    assert strict["rst"] == 100 and strict["leads_excluded"] == 1
+    # RST is a penalty: the unratified attribution still zeroes it.
+    assert strict["rst"] == 0 and strict["cap"] == 0
+    assert strict["leads_excluded"] == 1 and strict["exclude_leads"] is True
+    assert {k: v for k, v in strict.items()
+            if k not in ("exclude_leads", "leads_excluded")} == default
 
 
 def test_the_cli_refuses_an_unknown_flag(capsys):
     assert scorer.main(["--exclude-lead"]) == 2
     assert "--exclude-leads" in capsys.readouterr().err
+
+
+def test_the_cli_help_is_not_an_error(capsys):
+    assert scorer.main(["--help"]) == 0
+    assert "--exclude-leads" in capsys.readouterr().out
+
+
+def test_the_cli_writes_the_noleads_files_and_never_the_default_ones(tmp_path, capsys):
+    run = tmp_path / "eval_run"
+    _write(run / "c02", _graph(_lead(1, cp.TAG_UNVERIFIED)))
+    neg = scorer.NEGATIVE_CASES[0]
+    _write(run / (neg.get("dir") or "n%02d" % neg["case_id"]),
+           {"nodes": [_node(0, "domain", "benign.example")], "edges": []})
+    assert scorer.main(["--exclude-leads"], run_dir=str(run)) == 0
+    assert "1 unratified lead node(s)" in capsys.readouterr().out
+    assert not (run / "scored.json").exists()
+    assert not (run / "scored_negatives.json").exists()
+    scored = {r["case_id"]: r for r in json.loads((run / "scored_noleads.json").read_text())}
+    assert scored[2]["exclude_leads"] is True and scored[2]["leads_excluded"] == 1
+    assert f"actor:{ACTOR[:30]}" in scored[2]["nr_missing"]
+    assert "error" in scored[1]                       # no data for the other cases
+    negs = json.loads((run / "scored_negatives_noleads.json").read_text())
+    assert negs[0]["rst"] == 100 and negs[0]["exclude_leads"] is True
+    # Without the flag: the default files, and no new key.
+    assert scorer.main([], run_dir=str(run)) == 0
+    plain = {r["case_id"]: r for r in json.loads((run / "scored.json").read_text())}
+    assert "exclude_leads" not in plain[2]
+    assert f"actor:{ACTOR[:30]}" not in plain[2]["nr_missing"]
