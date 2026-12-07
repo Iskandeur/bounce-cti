@@ -1008,6 +1008,9 @@ Carried forward from the research phase, reviewed for V2.
   on recall only. `scorer.score_case` / `score_negative` take an optional
   directory so any run can be scored, not only `/tmp/eval_run`. No case or
   rubric changed.
+- **v3.2** (2026-12-07) — `scorer.py --exclude-leads` scores a graph without
+  the credit of unratified context-pool leads; penalties are still read on the
+  full graph. The default is unchanged and no published score was re-computed.
 
 ---
 

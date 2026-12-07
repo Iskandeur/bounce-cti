@@ -53,6 +53,8 @@ Serve the folder to open it, with no network:
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory frontend/dist-demo`,
 then http://127.0.0.1:8000/. Opened straight from disk, the page cannot load and
 says so: browsers do not run its scripts on a `file://` address.
+What to look at once it is open, in two minutes:
+[`eval/demo/WALKTHROUGH.md`](eval/demo/WALKTHROUGH.md) (case 2).
 
 ## Results
 
@@ -64,6 +66,11 @@ Full page, with what the numbers do not show: [`EVAL_RESULTS.md`](./EVAL_RESULTS
   model alone. The web-search figure favours search over investigation: the
   ground truth is built from public write-ups, and the bare model fetched its
   case's own write-up on 3 of the 5 cases.
+  A [reach audit](eval/baseline/2026-10-21/reach.md) of the 23 ground-truth
+  nodes Bounce-CTI missed finds 2 in a logged source response (a substring
+  search: one is a false positive, one a real reading miss) and 20 absent
+  from the logged responses; 9 oversized responses could not be searched.
+  That is consistent with a reach gap, not proof of one.
 - **Over time, on the same five cases:** the v2 overall score went from 49.7
   (2026-04-19) to 74.4 (2026-06-17); the decay-proof capability score (v3 CAP)
   reads 92.9 → 96.0 over its three runs. Across that series the rubric changed
@@ -310,6 +317,12 @@ enforces this and adds an early-exit when a domain looks parked or sinkholed.
 5. Update `CLAUDE.md` and `ARCHITECTURE.md` source lists in the same commit
    (see "Documentation upkeep" in `CLAUDE.md` — docs must stay in sync with
    the code at every commit).
+
+## Security
+
+How to report a vulnerability privately, and the threat model (what the agent
+can touch, what the guards cover and what they do not):
+[SECURITY.md](./SECURITY.md).
 
 ## Contributing
 
