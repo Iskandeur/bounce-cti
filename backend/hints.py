@@ -619,8 +619,114 @@ def hint_for_pulsedive_indicator(response: dict, value: str) -> list[str]:
     return []
 
 
+# OTX pulses are community-authored: anyone can publish one, so every string in
+# them is third-party text. Names lifted into a PIVOT_HINT line are reduced to a
+# conservative charset and a short length, so a pulse cannot smuggle a sentence
+# into a line the agent treats as guidance.
+_OTX_NAME_STRIP = re.compile(r"[^A-Za-z0-9 ._+\-/#]")
+_OTX_NAME_MAX = 40
+_OTX_MAX_FAMILIES = 5
+_OTX_MAX_ADVERSARIES = 3
+_OTX_MAX_PULSES_SCANNED = 25
+
+
+def _otx_clean_name(raw: Any) -> str:
+    if not isinstance(raw, str):
+        return ""
+    return " ".join(_OTX_NAME_STRIP.sub(" ", raw).split())[:_OTX_NAME_MAX].strip()
+
+
+def _otx_family_names(raw: Any) -> list[str]:
+    """`malware_families` is a list of {id, display_name, target} objects on the
+    live API and a list of plain strings in older exports. Accept both."""
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for item in raw:
+        if isinstance(item, dict):
+            item = item.get("display_name") or item.get("id") or ""
+        name = _otx_clean_name(item)
+        if name:
+            out.append(name)
+    return out
+
+
+def hint_for_otx_indicator(response: dict, value: str) -> list[str]:
+    """OTX general report (otx_domain / otx_ip / otx_file).
+
+    Observed miss (2026-10-21 run, case 2): the agent read a pulse naming a
+    malware family and never put the family in the graph. The structured
+    per-pulse fields `malware_families` and `adversary` are the reliable signal,
+    so those — and only those — are surfaced by name. A pulse *title* is free
+    text: it is never parsed or quoted here; pulses with no structured
+    attribution only get a generic reminder to read their titles.
+    """
+    if not isinstance(response, dict):
+        return []
+    pulses = response.get("pulses")
+    if not isinstance(pulses, list) or not pulses:
+        return []
+
+    families: dict[str, str] = {}     # lowercased name -> display name
+    adversaries: dict[str, str] = {}
+    unstructured = 0
+    for pulse in pulses[:_OTX_MAX_PULSES_SCANNED]:
+        if not isinstance(pulse, dict):
+            continue
+        fams = _otx_family_names(pulse.get("malware_families"))
+        adv = _otx_clean_name(pulse.get("adversary"))
+        for name in fams:
+            families.setdefault(name.lower(), name)
+        if adv:
+            adversaries.setdefault(adv.lower(), adv)
+        if not fams and not adv:
+            unstructured += 1
+
+    hints: list[str] = []
+    if families:
+        names = list(families.values())
+        shown = ", ".join(f"'{n}'" for n in names[:_OTX_MAX_FAMILIES])
+        more = len(names) - _OTX_MAX_FAMILIES
+        hints.append(
+            f"PIVOT_HINT: OTX pulse(s) listing {value} name malware famil"
+            f"{'y' if len(names) == 1 else 'ies'} {shown}"
+            + (f" (+{more} more in `pulses[].malware_families`)" if more > 0 else "")
+            + ". Put it in the graph now: add_node('malware', <family>, source='otx', "
+            "metadata={'otx_pulse': <pulse name>}) and add_edge from this indicator "
+            "with the pulse as evidence. A pulse is a community claim, and popular or "
+            "benign infrastructure is listed in many pulses — keep confidence moderate "
+            "and corroborate with threatfox_search / malwarebazaar_signature before "
+            "writing it up as attribution."
+        )
+    if adversaries:
+        names = list(adversaries.values())
+        shown = ", ".join(f"'{n}'" for n in names[:_OTX_MAX_ADVERSARIES])
+        more = len(names) - _OTX_MAX_ADVERSARIES
+        hints.append(
+            f"PIVOT_HINT: OTX pulse(s) listing {value} name adversary {shown}"
+            + (f" (+{more} more in `pulses[].adversary`)" if more > 0 else "")
+            + ". Do not lose it: record it on this indicator's node "
+            "(metadata={'otx_adversary': <name>, 'otx_pulse': <pulse name>}, "
+            "source='otx'). One pulse is a single uncorroborated claim — create the "
+            "threat_actor node only once a second independent source agrees."
+        )
+    if unstructured and not hints:
+        hints.append(
+            f"PIVOT_HINT: {unstructured} OTX pulse(s) list {value} without a structured "
+            "malware family or adversary. Their titles (`pulses[].name`) are free text "
+            "written by the pulse author: read them, and if one names a family or actor "
+            "relevant to this investigation, record the pulse as "
+            "add_node('report', <pulse name>, source='otx') linked to this indicator. "
+            "Do not create a malware or threat_actor node from a title alone."
+        )
+    return hints
+
+
 # Dispatch table for cti_mcp wrappers to call.
 HINT_DISPATCH = {
+    "otx_domain": hint_for_otx_indicator,
+    "otx_ip": hint_for_otx_indicator,
+    "otx_file": hint_for_otx_indicator,
     "rdap_domain": hint_for_rdap_domain,
     "rdap_ip": hint_for_rdap_ip,
     "virustotal_domain": hint_for_virustotal_domain,
