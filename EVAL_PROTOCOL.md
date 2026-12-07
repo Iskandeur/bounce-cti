@@ -947,7 +947,9 @@ seeds as new false-positive classes appear in production triage.
 the main and followup phases concluded `legitimate` / `benign` at 31 nodes,
 which `score_negative` scores 100. The autonomous pivot drain then ran
 `urlhaus_host` on the CDN and graphed an ACRStealer / ClearFake cluster from
-its abuse URLs (65 nodes, 8 infra nodes tagged malicious, 3 kit/family nodes):
+its abuse URLs (65 nodes once the drain had written its last one, 66 in the
+scored export, the 66th being the `lessons_learned` report node written after
+it; 8 infra nodes tagged malicious, 3 kit/family nodes):
 RST 0. Read that way, the failure is the drain's, not the investigation's: the
 seed lineage itself stayed `cdn` / `benign` throughout. Fix: a CTI seed the run
 itself concluded legitimate is no longer drained (`agent_runner._concluded_benign`).

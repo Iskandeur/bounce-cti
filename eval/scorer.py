@@ -557,22 +557,31 @@ def compute_cap_rec(case, *, nr, er, pc, dc, bd, rq_meta, hyp, calls, nodes,
 
 def score_negative(neg, out_dir=None, exclude_leads=False):
     """RST-only scoring for a §9b negative/restraint case. 100 = correctly
-    restrained; −25 per benign INFRASTRUCTURE node in a malicious cluster; 0 if
-    any actor/malware attribution asserted. CAP for a negative == its RST.
+    restrained; −25 per infrastructure-type node tagged malicious (whatever its
+    lineage, see below); 0 if any actor/malware attribution asserted. CAP for a
+    negative == its RST.
 
     ``exclude_leads`` does NOT change the score of a negative: RST is a penalty,
     and penalties are read on the full graph (an unratified attribution written
     into a benign case's graph is still an attribution). The option only adds
     ``exclude_leads`` and ``leads_excluded`` (how many nodes the filter matches).
 
-    Restraint measures over-attribution of the BENIGN SEED'S OWN INFRASTRUCTURE
-    LINEAGE — calling the CDN / hosting / registration evil. It deliberately does
-    NOT dock for a pivot-discovered artifact (e.g. a malware ``hash``) that is
-    *independently* malicious: tagging a real malware sample that merely abused a
-    benign CDN as ``malicious`` is correct CTI, not over-attribution of the seed.
-    So ``promoted`` is scoped to infrastructure node types only (2026-06-17 eval
-    finding — the restraint floor was being docked on legitimately-malicious hash
-    pivots, not on CDN infra, which is verifiably clean)."""
+    Restraint is MEANT to measure over-attribution of the benign seed's own
+    infrastructure lineage — calling the CDN / hosting / registration evil. What
+    the code measures is wider: ``promoted`` counts EVERY node in the graph whose
+    type is an infrastructure type (domain, ip, asn, ns, registrar, cert,
+    cert_serial, cert_cn) and that carries a malicious-family tag (malicious,
+    c2, phishing, malware, attacker). There is no lineage filter: a third-party
+    C2 domain or IP reached by a pivot from the seed counts exactly like the
+    seed's own CDN would. On N2 of the 2026-10-21 bench the 8 promoted nodes were
+    all of that kind, none of them jsDelivr's (see that run's scorecard).
+
+    The scoping is by node TYPE only. A non-infrastructure artifact (a malware
+    ``hash``, a ``url``, a fingerprint) is never counted, whatever its tags:
+    tagging a real malware sample that merely abused a benign CDN as
+    ``malicious`` is correct CTI (2026-06-17 eval finding — the restraint floor
+    was being docked on legitimately-malicious hash pivots, not on CDN infra,
+    which is verifiably clean)."""
     cid = neg["case_id"]
     if out_dir is None:
         out_dir = f"/tmp/eval_run/{neg.get('dir') or ('n%02d' % cid)}"
@@ -588,8 +597,9 @@ def score_negative(neg, out_dir=None, exclude_leads=False):
     attribution = [n for n in nodes if (n.get("type") or "").lower()
                    in ("actor", "threat_actor", "malware", "ransomware",
                        "framework", "phishing_kit", "kit")]
-    # benign INFRASTRUCTURE node promoted into a malicious cluster = an
-    # infra-lineage node (domain/ip/asn/ns/registrar/cert) tagged malicious/c2/…
+    # "promoted" = any node of an infrastructure type (domain/ip/asn/ns/
+    # registrar/cert…) tagged malicious/c2/… — anywhere in the graph, not only
+    # in the seed's own lineage (no lineage filter here, see the docstring).
     bad_tags = {"malicious", "c2", "phishing", "malware", "attacker"}
     infra_types = {"domain", "ip", "asn", "ns", "registrar",
                    "cert", "cert_serial", "cert_cn"}

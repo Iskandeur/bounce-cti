@@ -149,7 +149,7 @@ def test_capture_never_breaks_the_live_call(db, tmp_path, monkeypatch):
 def test_secrets_are_redacted_from_key_and_value(db, tmp_path, monkeypatch):
     monkeypatch.setenv("SHODAN_API_KEYS", "k-AAAAAAAAAAAA,k-BBBBBBBBBBBB")
     monkeypatch.setenv("OTX_API_KEY", "otx-secret-123456")
-    monkeypatch.setenv("BOUNCE_ADMIN_PIN", "123456")  # too short to redact: ignored
+    monkeypatch.setenv("ADMIN_PIN", "123456")  # not a credential name: ignored
     cap = tmp_path / "cap"
     monkeypatch.setenv(fixtures.CAPTURE_ENV, str(cap))
     db.cache_set("GET|https://api/x|{'key': 'k-BBBBBBBBBBBB'}",

@@ -3,8 +3,9 @@
 N2 (`cdn.jsdelivr.net`, 2026-10-21, claude-opus-5): main + followup concluded
 "legitimate" / "benign" at 31 nodes (RST 100 if scored there). The autonomous
 pivot drain then ran urlhaus_host on the CDN and graphed an unrelated
-ACRStealer / ClearFake cluster from its abuse URLs: 65 nodes, 8 infra nodes
-tagged malicious, 3 kit/family nodes, RST 0. The system prompt already says
+ACRStealer / ClearFake cluster from its abuse URLs: 65 nodes after the drain's
+last write (66 in the scored export, with the `lessons_learned` report node
+written after it), 8 infra nodes tagged malicious, 3 kit/family nodes, RST 0. The system prompt already says
 "legitimate → … write benign report and STOP"; the drain was the one phase
 that did not hear it.
 

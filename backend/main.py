@@ -297,7 +297,7 @@ def admin_rotate_pin(target_id: int, _: int = Depends(current_admin)):
     The leak case: a PIN ends up in a doc, a screenshot or a public repo.
     Deleting the user would work but cascades away everything they own, so
     rotating is the non-destructive fix. Admins are excluded: their PIN comes
-    from BOUNCE_ADMIN_PIN, and bootstrap_admin() would re-create a second admin
+    from ADMIN_PIN, and bootstrap_admin() would re-create a second admin
     from the old value on the next restart."""
     target = auth.get_user(target_id)
     if not target:
@@ -305,7 +305,7 @@ def admin_rotate_pin(target_id: int, _: int = Depends(current_admin)):
     if target["is_admin"]:
         raise HTTPException(
             status_code=400,
-            detail="admin PIN is set by BOUNCE_ADMIN_PIN; change it there and restart",
+            detail="admin PIN is set by ADMIN_PIN; change it there and restart",
         )
     pin = auth.rotate_pin(target_id)
     return {"id": target_id, "pin": pin}
