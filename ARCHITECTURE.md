@@ -1196,6 +1196,12 @@ no API key (roadmap J3).
   token usage, the MCP config path and working directory, thinking blocks, and
   everything but the text and tool calls of an assistant message. Report chats
   never go in. Plus `share.demo`: format, label, model, export time.
+  One thing is rewritten, so a snapshot is no longer byte-for-byte the share
+  view: `redact_people` (on by default in `from_view`, hence in the route and
+  the CLI) replaces the name of every `person` node and the person's
+  addresses by placeholders wherever the snapshot repeats them. Its limits
+  (surname alone, name inside a host name, ids kept) are in its docstring and
+  in `eval/demo/README.md`.
 - **Checks** (`demo_snapshot.check`): the value of any secret of the instance
   that ran the investigation, or a caller-forbidden word, refuses the snapshot;
   a credential shape (`key=…`, `Bearer …`) is a warning that shows only the part

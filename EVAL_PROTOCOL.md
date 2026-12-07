@@ -395,7 +395,7 @@ If DC < 50: tool over-clustered on ProtonMail substring.
 > `3df9dcc4…` from Rapid7 "Muddying the Tracks: the State-Sponsored Shadow
 > Behind Chaos Ransomware" (2026, corroborated by ESET Dec-2025), with C2s
 > `moonzonet[.]com` / `uploadfiler[.]com` (+ IPs `172.86.126.208`,
-> `116.203.208.186`) and a "Donald Gay" code-signing cert
+> `116.203.208.186`) and a code-signing cert in a natural person's name
 > (`B674578D4BDB24CD58BF2DC884EAA658B7AA250C`). Same actor (Iran MOIS), same
 > hash→C2→sibling→JARM pivot. The **MuddyRot (Sekoia 2024) writeup below is
 > retained as the historical reference** — `eval/cases.py` is the operative

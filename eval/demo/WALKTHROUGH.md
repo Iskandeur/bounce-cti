@@ -121,7 +121,10 @@ notes between them.
   registrant's name and email, and the name on a code-signing certificate,
   wherever the run repeated it (a tag of a `hash` node, edge evidence, the
   report, the timeline). The rest of the certificate (serial, issuer, dates)
-  is as the source returned it. Both `person` nodes carry the
+  is as the source returned it, and so is the hash of the signed sample:
+  the name is masked in this file, not made unfindable: a certificate
+  is public data and its serial points to it. Node ids are unchanged, and earlier
+  versions of the file in git history are not redacted. Both `person` nodes carry the
   `muddywater` tag and so an automatic `attributed_to` edge; for the
   certificate name that edge says whose identity signed a sample, not who
   operated it.

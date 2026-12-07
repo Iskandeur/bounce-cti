@@ -46,8 +46,9 @@ CASES = [
         # MuddyWater (Seedworm) sample from Rapid7 "Muddying the Tracks: the
         # State-Sponsored Shadow Behind Chaos Ransomware" (2026), corroborated by
         # ESET (Dec 2025). Same actor (Iran MOIS), same hash->C2->sibling pivot;
-        # marker is the contacted C2 (moonzonet/uploadfiler) + the "Donald Gay"
-        # code-signing cert (thumbprint B674578D4BDB24CD58BF2DC884EAA658B7AA250C).
+        # marker is the contacted C2 (moonzonet/uploadfiler) + a code-signing
+        # cert in a natural person's name, not written here
+        # (thumbprint B674578D4BDB24CD58BF2DC884EAA658B7AA250C).
         # JARM remains testable via Shodan on the live C2. liveness_probe gates it.
         "name": "MuddyWater (Chaos/Stagecomp, 2026)",
         "seed_type": "hash",
