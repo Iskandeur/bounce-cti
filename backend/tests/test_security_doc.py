@@ -4,7 +4,12 @@ still exist, or the threat model describes a tool that is no longer this one.
 Rule, per block of the document (a paragraph or a list item): a backticked token
 is either a path that exists in the tree, or a literal that appears verbatim in
 one of the files that the same block cites. Renaming a symbol, deleting a guard
-test or moving a file fails here until the document is brought back in line."""
+test or moving a file fails here until the document is brought back in line.
+
+What this does NOT do: it is a substring lookup, so a short token (`Read`, `0`)
+is found in any comment, and no sentence of the document is tested for truth.
+It catches a rename or a removal, nothing more. The one claim checked for real
+is the deny list of native tools, compared entry by entry below."""
 import re
 from pathlib import Path
 
@@ -67,6 +72,28 @@ def test_the_check_catches_a_renamed_symbol_a_missing_file_and_a_floating_token(
     elsewhere = "See `backend/auth.py`.\n\nSee `Dockerfile` and `pin_hmac`."
     assert any("pin_hmac" in p for p in _check(elsewhere))
     assert _check("See `backend/auth.py` and `pin_hmac`.") == []
+
+
+def test_native_tools_named_as_denied_are_entries_of_the_deny_list():
+    """Exact membership, not a substring: `Read` in a comment is not a denial."""
+    runner = (ROOT / "backend" / "agent_runner.py").read_text(encoding="utf-8")
+    denied = set(re.search(r'^_DISALLOWED_TOOLS = "([^"]+)"', runner, re.M).group(1).split(","))
+    block = next(b for b in _blocks(DOC.read_text(encoding="utf-8"))
+                 if "`--disallowedTools` (`_DISALLOWED_TOOLS`) removes" in b)
+    listed = TOKEN.findall(block.split("removes", 1)[1])
+    assert len(listed) >= 9
+    assert set(listed) == denied          # the document lists the whole list, no more
+    # The runner still passes the flags the document describes.
+    for flag in ('"--strict-mcp-config"', '"--disallowedTools", _DISALLOWED_TOOLS',
+                 '"--permission-mode", "bypassPermissions"'):
+        assert flag in runner
+
+
+def test_the_document_does_not_promise_more_than_the_check():
+    text = " ".join(DOC.read_text(encoding="utf-8").split())
+    assert "cannot silently drift" not in text
+    assert "no shell, no file access and no native web access" not in text
+    assert "deny list, not an allow list" in text
 
 
 def test_reporting_channel_is_private_and_carries_no_address():
