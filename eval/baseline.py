@@ -511,9 +511,12 @@ def score_dir(label: str, d: Path, arm: str | None = None,
     ``exclude_leads=True`` is the scorer's second reading (``scorer.py
     --exclude-leads``): no credit for unratified context-pool leads. It is
     passed to the scorer only when asked, so the default call is the one this
-    function always made. A bare run writes no lead node, so the option leaves
-    its scores as they are; it is there so that both sides of the comparison
-    are read with the same rule."""
+    function always made. A bare run that follows the brief's schema writes no
+    lead node, so the option leaves its scores as they are; it is there so that
+    both sides of the comparison are read with the same rule. Nothing in the
+    code enforces that: ``to_graph`` copies an indicator ``type`` or an
+    attribution ``kind`` as the model wrote it, so an off-schema bare answer
+    using ``lead`` would get a lead node, counted in ``leads_excluded``."""
     case, negative, _ = case_for(label)
     if not (d / "graph.json").exists():
         return None
@@ -583,7 +586,8 @@ def compare(out: Path, bounce: Path | None, labels: list[str],
     return sides
 
 
-def render_md(sides: dict, labels: list[str], title: str, notes: list[str]) -> str:
+def render_md(sides: dict, labels: list[str], title: str, notes: list[str],
+              results_name: str = "results.json") -> str:
     order = [s for s in ("bounce", "web", "memory") if s in sides]
     name = {"bounce": "Bounce-CTI", "web": "bare model + web", "memory": "bare model, memory only"}
     pos = [l for l in labels if not l.upper().startswith("N")]
@@ -634,7 +638,7 @@ def render_md(sides: dict, labels: list[str], title: str, notes: list[str]) -> s
             run = (web.get(l) or {}).get("run") or {}
             hosts = run.get("hosts_read") or []
             seen = [h for h in run.get("hosts_seen") or [] if h not in hosts]
-            more = f" (+{len(seen) - 12} more in results.json)" if len(seen) > 12 else ""
+            more = f" (+{len(seen) - 12} more in {results_name})" if len(seen) > 12 else ""
             denied = run.get("permission_denials") or 0
             key = run.get("answer_key")
             out.append(f"- **{l}**" + (f" (answer key: **{key}**)" if key else "")
@@ -646,8 +650,12 @@ def render_md(sides: dict, labels: list[str], title: str, notes: list[str]) -> s
 
 
 NOLEADS_NOTE = ("Second reading (`--exclude-leads`): unratified context-pool leads get no credit "
-                "on any side ({n} lead node(s) set aside). Penalties still read the full graph; "
-                "this is a lower bound, not the headline figure.")
+                "on any side ({n} lead node(s) set aside). Penalties still read the full graph. "
+                "The headline figures are the default reading (`results.md`). A name that a "
+                "non-lead node repeats keeps its credit here, so the gap between the two "
+                "readings is a lower bound on what those leads contributed, not its measure.")
+
+NOLEADS_TITLE_SUFFIX = " (second reading, no credit for unratified leads)"
 
 
 def _slim(sides: dict) -> dict:
@@ -712,12 +720,14 @@ def main(argv=None) -> int:
     if noleads:
         sides = compare(args.out, args.bounce, args.cases, exclude_leads=True)
         n_drop = sum(r.get("leads_excluded") or 0 for rows in sides.values() for r in rows.values())
-        notes = [NOLEADS_NOTE.format(n=n_drop), ""] + args.note
+        notes = [NOLEADS_NOTE.format(n=n_drop)] + ([""] + args.note if args.note else [])
+        title = args.title + NOLEADS_TITLE_SUFFIX
     else:
         sides = compare(args.out, args.bounce, args.cases)
         notes = args.note
+        title = args.title
     suffix = "_noleads" if noleads else ""
-    md = render_md(sides, args.cases, args.title, notes)
+    md = render_md(sides, args.cases, title, notes, results_name=f"results{suffix}.json")
     stale = sorted(f"{s}/{l}" for s, rows in sides.items() for l, r in rows.items()
                    if (r.get("run") or {}).get("stale_brief"))
     if args.write and stale:
