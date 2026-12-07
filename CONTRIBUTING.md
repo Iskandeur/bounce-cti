@@ -76,9 +76,8 @@ full architecture, conventions, and project layout.
 
 ## Reporting security issues
 
-Please do **not** open a public issue for security vulnerabilities. Use GitHub's
-private vulnerability reporting (the repository's Security tab, "Report a
-vulnerability"), or open an issue asking for a private channel without giving
-details.
+Please do **not** open a public issue for security vulnerabilities. The private
+reporting channel and the threat model (what the tool does and does not protect
+against when an agent reads hostile data) are in [SECURITY.md](./SECURITY.md).
 
 Thanks for contributing!

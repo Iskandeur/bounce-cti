@@ -619,8 +619,186 @@ def hint_for_pulsedive_indicator(response: dict, value: str) -> list[str]:
     return []
 
 
+# OTX pulses are community-authored: anyone can publish one, so every string in
+# them is third-party text. A name is repeated in a PIVOT_HINT line only when it
+# fits, as written, a conservative charset, a short length and a few words. A name that does
+# not fit is *withheld* (counted, and the agent is pointed at the raw field) —
+# never rewritten or truncated, because a rewritten name is a value that exists
+# neither in the pulse nor in any other source.
+_OTX_NAME_OK = re.compile(r"[A-Za-z0-9 ._+\-/#:!()&,@]+")
+_OTX_NAME_MAX = 48
+_OTX_NAME_MAX_WORDS = 4      # a name, not a sentence
+_OTX_MAX_FAMILIES = 5
+_OTX_MAX_ADVERSARIES = 3
+# Filler an author may type in a free field; it names nothing.
+_OTX_PLACEHOLDERS = frozenset({
+    "none", "null", "nil", "unknown", "unk", "n/a", "na", "tbd", "undefined",
+    "unattributed", "not attributed", "-", "--", "?", ".",
+})
+
+
+def _otx_name(raw: Any) -> tuple[str, bool]:
+    """-> (name, present). `present` says the field carries a real value;
+    `name` is that value when it is safe to repeat verbatim, else ''."""
+    if not isinstance(raw, str):
+        return "", False
+    name = raw.strip()
+    if not name or name.lower() in _OTX_PLACEHOLDERS:
+        return "", False
+    if (len(name) > _OTX_NAME_MAX or not _OTX_NAME_OK.fullmatch(name)
+            or len(name.split(" ")) > _OTX_NAME_MAX_WORDS):
+        return "", True
+    return name, True
+
+
+def _otx_family_values(raw: Any) -> list[Any]:
+    """`malware_families` is a list of {id, display_name, target} objects on the
+    live API and a list of plain strings in older exports. Accept both."""
+    if not isinstance(raw, list):
+        return []
+    return [(i.get("display_name") or i.get("id") or "") if isinstance(i, dict) else i
+            for i in raw]
+
+
+def _otx_collect(values: list[Any], shown: dict[str, str]) -> tuple[int, bool]:
+    """Fill `shown` (lowercased -> as written); -> (withheld count, any present)."""
+    withheld, any_present = 0, False
+    for raw in values:
+        name, present = _otx_name(raw)
+        any_present = any_present or present
+        if name:
+            shown.setdefault(name.lower(), name)
+        elif present:
+            withheld += 1
+    return withheld, any_present
+
+
+def _otx_named(kind: str, plural: str, field: str, names: list[str], cap: int,
+               withheld: int) -> str:
+    """'malware family 'X', 'Y' (+2 more in `f`; 1 further name not repeated ...)'"""
+    parts = []
+    more = len(names) - cap
+    if more > 0:
+        parts.append(f"+{more} more in `{field}`")
+    if withheld:
+        parts.append(
+            f"{withheld} further value(s) not repeated here (not a short plain "
+            f"name): read them in `{field}`, copy them exactly")
+    label = kind if len(names) == 1 else plural
+    shown = ", ".join(f"'{n}'" for n in names[:cap])
+    return f"{label} {shown}" + (f" ({'; '.join(parts)})" if parts else "")
+
+
+def hint_for_otx_indicator(response: dict, value: str) -> list[str]:
+    """OTX general report (otx_domain / otx_ip / otx_file).
+
+    Motivation: the OTX tools returned pulses without any pivot hint, so a
+    family or adversary named in a pulse's structured fields (`malware_families`,
+    `adversary`) reached the agent only as data buried in the pulse list. Those
+    two fields — and only those — are surfaced by name. A pulse *title* is free
+    text: it is never parsed or quoted here; pulses with no structured
+    attribution only get a generic reminder to read their titles.
+
+    Not established: that this fixes any specific evaluation miss. In particular
+    the family of evaluation case 2 appears in a report *title*; whether OTX also
+    carried it in `malware_families` on that run was not checked against the raw
+    response. No evaluation run has measured the effect of this hint.
+
+    The family is recorded the way the agent prompt already records a ThreatFox
+    family: a `report` node carrying `metadata.malware_family` (a type listed in
+    add_node's contract), not a new node type.
+    """
+    if not isinstance(response, dict):
+        return []
+    pulses = response.get("pulses")
+    if not isinstance(pulses, list) or not pulses:
+        return []
+
+    families: dict[str, str] = {}     # lowercased name -> name as written
+    adversaries: dict[str, str] = {}
+    fam_withheld = adv_withheld = unstructured = 0
+    for pulse in pulses:              # the source already caps the list (_slim_otx)
+        if not isinstance(pulse, dict):
+            continue
+        fw, fam_present = _otx_collect(_otx_family_values(pulse.get("malware_families")),
+                                       families)
+        aw, adv_present = _otx_collect([pulse.get("adversary")], adversaries)
+        fam_withheld += fw
+        adv_withheld += aw
+        if not fam_present and not adv_present:
+            unstructured += 1
+
+    # The source returns only the first pulses; say so rather than let the agent
+    # read "no family" as a statement about all of them.
+    total = response.get("total_pulses")
+    if not isinstance(total, int) or isinstance(total, bool):
+        total = response.get("pulse_count")
+    partial = ""
+    if response.get("pulses_truncated") or (
+            isinstance(total, int) and not isinstance(total, bool) and total > len(pulses)):
+        of = f" of {total}" if isinstance(total, int) and total > len(pulses) else ""
+        partial = (f" Only the first {len(pulses)}{of} pulses were returned and "
+                   "examined; the others may name something else.")
+
+    hints: list[str] = []
+    if families or fam_withheld:
+        names = list(families.values())
+        if names:
+            head = (f"PIVOT_HINT: OTX pulse(s) listing {value} name "
+                    + _otx_named("malware family", "malware families",
+                                 "pulses[].malware_families", names,
+                                 _OTX_MAX_FAMILIES, fam_withheld))
+        else:
+            head = (f"PIVOT_HINT: OTX pulse(s) listing {value} carry {fam_withheld} "
+                    "malware family value(s) not repeated here (not a short plain "
+                    "name): read them in "
+                    "`pulses[].malware_families` and copy them exactly")
+        hints.append(
+            head
+            + ". Put it in the graph now, as for a ThreatFox family: "
+            "add_node('report', <family>, source='otx', metadata={'malware_family': "
+            "<family>, 'otx_pulse': <pulse name>}) and add_edge from this indicator "
+            "with the pulse as evidence. A pulse is a community claim, and popular or "
+            "benign infrastructure is listed in many pulses — keep confidence moderate "
+            "and corroborate with threatfox_search / malwarebazaar_signature before "
+            "writing it up as attribution." + partial
+        )
+    if adversaries or adv_withheld:
+        names = list(adversaries.values())
+        if names:
+            head = (f"PIVOT_HINT: OTX pulse(s) listing {value} name "
+                    + _otx_named("adversary", "adversaries", "pulses[].adversary",
+                                 names, _OTX_MAX_ADVERSARIES, adv_withheld))
+        else:
+            head = (f"PIVOT_HINT: OTX pulse(s) listing {value} carry {adv_withheld} "
+                    "adversary value(s) not repeated here (not a short plain "
+                    "name): read them in `pulses[].adversary` and "
+                    "copy them exactly")
+        hints.append(
+            head
+            + ". Do not lose it: record it on this indicator's node "
+            "(metadata={'otx_adversary': <name>, 'otx_pulse': <pulse name>}, "
+            "source='otx'). One pulse is a single uncorroborated claim — create the "
+            "threat_actor node only once a second independent source agrees." + partial
+        )
+    if unstructured and not hints:
+        hints.append(
+            f"PIVOT_HINT: {unstructured} OTX pulse(s) list {value} without a structured "
+            "malware family or adversary. Their titles (`pulses[].name`) are free text "
+            "written by the pulse author: read them, and if one names a family or actor "
+            "relevant to this investigation, record the pulse as "
+            "add_node('report', <pulse name>, source='otx') linked to this indicator. "
+            "Do not record a malware family or a threat_actor node from a title alone."
+            + partial
+        )
+    return hints
+
+
 # Dispatch table for cti_mcp wrappers to call.
 HINT_DISPATCH = {
+    "otx_domain": hint_for_otx_indicator,
+    "otx_ip": hint_for_otx_indicator,
+    "otx_file": hint_for_otx_indicator,
     "rdap_domain": hint_for_rdap_domain,
     "rdap_ip": hint_for_rdap_ip,
     "virustotal_domain": hint_for_virustotal_domain,

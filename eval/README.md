@@ -153,6 +153,16 @@ it also needs one line of 64 KiB or more logged in full before it says 0. Every 
 `runs/` predates the 2026-10-15 fix: 62 of their 99 scored investigations still
 in the database are cut this way (EVAL_PROTOCOL §4.A note).
 
+## Reach audit (why did Bounce-CTI miss a node?)
+
+`eval/baseline.py compare` lists the ground-truth nodes each side missed.
+`python3 eval/reach_audit.py <results.json> CASE=INV_ID ... --db data/bounce.db`
+(read-only, `--json` for a machine-readable report) then says, for each node
+Bounce-CTI missed, whether the value was in a logged response of a CTI source
+(`mcp__cti__*`) of that run. It is a substring search, and responses too large
+to be logged are counted but not searched: read the limits in its docstring. The 2026-10-21 bench:
+[`baseline/2026-10-21/reach.md`](baseline/2026-10-21/reach.md).
+
 ## Demo snapshots (static demo, roadmap J3)
 
 A scored investigation can also become a page anyone opens with no PIN:

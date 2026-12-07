@@ -7,6 +7,7 @@ picks one, otherwise the first by name). What a snapshot holds and leaves out:
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory frontend/dist-demo`,
 then http://127.0.0.1:8000/. A double-clicked `index.html` stays on a hint:
 browsers refuse its scripts and the snapshot fetch on `file://`.
+What to look at once it is open, in two minutes: [WALKTHROUGH.md](WALKTHROUGH.md) (case 2).
 
 ## Making one
 
