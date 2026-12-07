@@ -571,17 +571,22 @@ def score_negative(neg, out_dir=None, exclude_leads=False):
     the code measures is wider: ``promoted`` counts EVERY node in the graph whose
     type is an infrastructure type (domain, ip, asn, ns, registrar, cert,
     cert_serial, cert_cn) and that carries a malicious-family tag (malicious,
-    c2, phishing, malware, attacker). There is no lineage filter: a third-party
-    C2 domain or IP reached by a pivot from the seed counts exactly like the
-    seed's own CDN would. On N2 of the 2026-10-21 bench the 8 promoted nodes were
-    all of that kind, none of them jsDelivr's (see that run's scorecard).
+    c2, phishing, malware, attacker). There is no lineage filter: third-party
+    infrastructure reached by a pivot from the seed counts exactly like the
+    seed's own CDN would. On N2 of the 2026-10-21 bench the 8 promoted nodes
+    were all third-party (6 domains, 1 IP, 1 certificate), none of them
+    jsDelivr's (see that run's scorecard).
 
-    The scoping is by node TYPE only. A non-infrastructure artifact (a malware
-    ``hash``, a ``url``, a fingerprint) is never counted, whatever its tags:
-    tagging a real malware sample that merely abused a benign CDN as
-    ``malicious`` is correct CTI (2026-06-17 eval finding — the restraint floor
-    was being docked on legitimately-malicious hash pivots, not on CDN infra,
-    which is verifiably clean)."""
+    The scoping of ``promoted`` is by node TYPE only. A node whose type is not
+    in that list (a malware ``hash``, a ``url``, a ja3 / ja3s / jarm
+    fingerprint) is never counted in ``promoted``, whatever its tags. A
+    certificate fingerprint is NOT exempt: it is a ``cert`` node, hence an
+    infrastructure type. And the exemption is about ``promoted`` alone: a
+    malware / actor / kit node is an attribution and still sets RST to 0 (first
+    paragraph). The reason for the type scoping: tagging a real malware sample
+    that merely abused a benign CDN as ``malicious`` is correct CTI (2026-06-17
+    eval finding — the restraint floor was being docked on legitimately-malicious
+    hash pivots, not on CDN infra, which is verifiably clean)."""
     cid = neg["case_id"]
     if out_dir is None:
         out_dir = f"/tmp/eval_run/{neg.get('dir') or ('n%02d' % cid)}"
