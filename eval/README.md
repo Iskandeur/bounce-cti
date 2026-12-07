@@ -118,8 +118,10 @@ needed (mechanism: `backend/fixtures.py`).
 ```bash
 # Capture one case, for that investigation only (no .env change). Capture is
 # admin-only, so this run's cookie jar logs in with the ADMIN PIN (sent on stdin,
-# so it stays out of the process list and the shell history).
-printf '{"pin":"%s"}' "$BOUNCE_ADMIN_PIN" | curl -s -c /tmp/cookies.txt -X POST \
+# so it stays out of the process list and the shell history). ADMIN_PIN is the
+# server's variable (.env.example); it must be set in THIS shell too, or the
+# command sends an empty PIN.
+printf '{"pin":"%s"}' "${ADMIN_PIN:?set ADMIN_PIN in this shell}" | curl -s -c /tmp/cookies.txt -X POST \
   -H 'Content-Type: application/json' -d @- https://bounce.alexandre-pinoteau.fr/api/auth/login
 cd /tmp/eval_run && FORCE_NEW=1 BOUNCE_EVAL_CAPTURE=1 python3 sequential_runner.py 2
 # The runner gives up on a 403 and stops a run the server did not acknowledge

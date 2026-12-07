@@ -6,6 +6,7 @@ smoke test). A 400 that points at a variable nobody reads is a dead end.
 """
 import inspect
 import re
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -38,5 +39,24 @@ def test_rotating_an_admin_pin_is_refused_with_the_variable_that_is_read(monkeyp
     assert "BOUNCE_ADMIN_PIN" not in exc.value.detail
 
 
+PHANTOM = "BOUNCE_" + "ADMIN_PIN"
+BACKEND = Path(main.__file__).resolve().parent
+REPO = BACKEND.parent
+
+
 def test_no_other_admin_pin_variable_is_named_in_the_backend():
-    assert "BOUNCE_ADMIN_PIN" not in inspect.getsource(main)
+    sources = [p for p in BACKEND.rglob("*.py")
+               if "tests" not in p.relative_to(BACKEND).parts]
+    assert len(sources) > 5, sources
+    hits = [str(p.relative_to(REPO)) for p in sources
+            if PHANTOM in p.read_text(encoding="utf-8")]
+    assert hits == []
+
+
+@pytest.mark.parametrize("name", ["README.md", "eval/README.md", ".env.example",
+                                  "docker-compose.yml"])
+def test_the_public_docs_do_not_name_it_either(name):
+    path = REPO / name
+    if not path.exists():
+        pytest.skip(f"{name} absent")
+    assert PHANTOM not in path.read_text(encoding="utf-8")
