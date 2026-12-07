@@ -124,6 +124,28 @@ def test_a_bare_run_has_no_lead_so_its_scores_do_not_move(tmp_path):
         assert s == full[label]
 
 
+def test_an_off_schema_bare_answer_can_still_carry_a_lead_node(tmp_path):
+    """"A bare run writes no lead" holds under the brief's schema, not by
+    construction: to_graph copies the model's type / kind as written. Pinned so
+    that the docs do not claim more than the code guarantees."""
+    for answer in ({"attribution": [{"name": ACTOR, "kind": scorer.LEAD_NODE_TYPE}]},
+                   {"indicators": [{"type": scorer.LEAD_NODE_TYPE, "value": ACTOR}]}):
+        d = _write(tmp_path / str(len(answer)) / next(iter(answer)),
+                   bl.to_graph(CASE2, {"verdict": "malicious", "summary": "s", **answer}))
+        assert bl.score_dir("2", d, "memory", exclude_leads=True)["leads_excluded"] == 1
+
+
+def test_the_noleads_markdown_names_itself_and_its_own_json(tmp_path):
+    out, bounce = _run_tree(tmp_path)
+    row = bl.compare(out, bounce, ["2"])["memory"]["2"]
+    row["run"] = dict(row.get("run") or {}, hosts_read=[],
+                      hosts_seen=[f"h{i}.example" for i in range(14)])
+    sides = {"web": {"2": row}}
+    assert "(+2 more in results.json)" in bl.render_md(sides, ["2"], "t", [])
+    md = bl.render_md(sides, ["2"], "t", [], results_name="results_noleads.json")
+    assert "(+2 more in results_noleads.json)" in md and "in results.json" not in md
+
+
 def test_the_cli_writes_the_noleads_files_and_never_the_default_ones(tmp_path, capsys):
     out, bounce = _run_tree(tmp_path)
     argv = ["compare", "--out", str(out), "--bounce", str(bounce), "--write", "2", NEG_LABEL]
@@ -135,6 +157,9 @@ def test_the_cli_writes_the_noleads_files_and_never_the_default_ones(tmp_path, c
     assert ACTOR_MISSING in doc["sides"]["bounce"]["2"]["nr_missing"]
     md = (out / "results_noleads.md").read_text()
     assert "--exclude-leads" in md and "2 lead node(s) set aside" in md
+    assert md.splitlines()[0].endswith(bl.NOLEADS_TITLE_SUFFIX)
+    assert "\n\n\n" not in md.split("## ")[0]
+    assert "gap between the two readings is a lower bound" in md
     assert md in capsys.readouterr().out
     # Then the default reading: its files appear, the noleads ones are untouched.
     before = {n: (out / n).read_bytes() for n in ("results_noleads.json", "results_noleads.md")}
@@ -144,6 +169,7 @@ def test_the_cli_writes_the_noleads_files_and_never_the_default_ones(tmp_path, c
     assert "exclude_leads" not in plain["sides"]["bounce"]["2"]
     assert ACTOR_MISSING not in plain["sides"]["bounce"]["2"]["nr_missing"]
     assert "--exclude-leads" not in (out / "results.md").read_text()
+    assert bl.NOLEADS_TITLE_SUFFIX not in (out / "results.md").read_text()
     assert before == {n: (out / n).read_bytes() for n in before}
     # And back: a second noleads pass leaves the default files as they are.
     default = {n: (out / n).read_bytes() for n in ("results.json", "results.md")}
