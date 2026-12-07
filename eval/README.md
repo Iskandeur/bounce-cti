@@ -74,6 +74,9 @@ EVAL_PROTOCOL). Score with `eval/scorer.py` as usual. Note the scorer counts a
 name (actor, family, tool) found in any node's metadata or tags, leads
 included: report the score both with and without lead nodes, or a name the
 model only read on the web counts as found.
+Use `python3 scorer.py --exclude-leads` (or `score_case(..., exclude_leads=True)`)
+for the second reading; it writes `scored_noleads.json`. It withdraws credit
+only (penalties stay on the full graph) and is a lower bound.
 
 ## Prospective cases (no write-up yet, EVAL_PROTOCOL §4.E)
 
