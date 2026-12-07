@@ -4,8 +4,9 @@ The walkthrough is a public reading guide for a committed snapshot. A guide
 that names a node the graph does not have, or a count the file does not give,
 sends a reader looking for something that is not on the page. So every
 backticked token must be a value of the snapshot (node value, tag, relation,
-node type or source), and every count, offset and tag claim is recomputed
-from the JSON here.
+node type or source), and the counts, offsets, tag and edge claims listed
+below are recomputed from the JSON and tied to the sentence that states them.
+Prose that no test here names is not held by this file.
 """
 import json
 import re
@@ -27,6 +28,14 @@ T0 = EVENTS[0]["_ts"]
 # wrapped by the editor still matches.
 PROSE = " ".join(re.sub(r"```.*?```", "", DOC, flags=re.S).split())
 TICKS = re.findall(r"`([^`]+)`", PROSE)
+
+
+def _tool_calls():
+    """(seconds since T0, name, input) for each tool call kept in the timeline."""
+    for ev in EVENTS:
+        for block in ((ev.get("msg") or {}).get("message") or {}).get("content") or []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                yield ev["_ts"] - T0, block["name"], block.get("input") or {}
 
 
 def _summary() -> dict:
@@ -110,6 +119,12 @@ def test_stops_table_offsets():
     for _, value, m, s in rows:
         assert int(BY_VALUE[value]["created_at"] - T0) == int(m) * 60 + int(s), value
     assert rows[0][1] == SNAP["investigation"]["seed_value"]
+    # The guide may not claim run order unless the offsets are in order.
+    offsets = [int(m) * 60 + int(s) for _, _, m, s in rows]
+    assert "in the order of the run" not in PROSE
+    assert ("The stops follow the story, not the clock" in PROSE) == (offsets != sorted(offsets))
+    assert offsets[3] < offsets[1] < offsets[2] and offsets[5] < offsets[4]
+    assert "stop 4 was added before stops 2 and 3, and stop 6 before stop 5" in PROSE
 
 
 def test_tag_claims():
@@ -142,6 +157,19 @@ def test_edge_claims():
     assert BY_VALUE["a4c7b861f9e2e20e5e3bbe867997ef7d97e087ab9e1721fcd0c58375c1d004d3"][
         "metadata"]["names"][0] == "main.py"
     assert {e["source"] for e in _edges(relation="operated_by", dst="MOIS")} == {"otx"}
+    # The sentences that state these edges, so a reworded claim cannot drift.
+    for sentence in (
+        "the seed is tied to it by a `communicates_with` edge",
+        "the `known_ioc` edge to `threatfox_moonzonet_1832450`",
+        "Its TLS certificate named `brendysubs.com`",
+        "Its only edge is `communicates_with` to `149.33.7.161`; it has no `attributed_to` edge. "
+        "The same holds for `05d23916b141418016ecfed520a7d29f5badb94f07de63df984f9f4cd4391228`.",
+        "`attributed_to` edge goes to `UNC1549`",
+        "`MOIS` is tied in by `operated_by` edges whose source is `otx`.",
+    ):
+        assert sentence in PROSE, sentence
+    assert PROSE.count("`known_ioc`") == 1 and PROSE.count("`UNC1549`") == 1
+    assert PROSE.count("`MOIS`") == 1 and PROSE.count("`otx`") == 1
 
 
 def test_attribution_figures():
@@ -153,13 +181,49 @@ def test_attribution_figures():
     assert BY_VALUE["MuddyWater"]["source"] == "tag_promotion"
     others = [e for e in att if e["source"] != "tag_promotion"]
     assert len(others) == 1 and BY_ID[others[0]["dst"]]["value"] == "UNC1549"
-    assert "no_api_key" in _summary()["gaps_summary"]
+    # Every promoted edge comes from a node carrying the tag, and the split
+    # the guide gives between sample nodes and the rest.
+    tagged = {n["id"] for n in NODES if "muddywater" in n["tags"]}
+    assert {e["src"] for e in promoted} == tagged and len(tagged) == len(promoted)
+    assert BY_VALUE["MuddyWater"]["metadata"]["promoted_from_tag"] == "muddywater"
+    from_hash = sum(BY_ID[e["src"]]["type"] == "hash" for e in promoted)
+    assert (f"of the {len(promoted)} edges, {from_hash} start from a `hash` node and "
+            f"{len(promoted) - from_hash} from other nodes") in PROSE
+    for value in ("brendysubs.com", "investigation_summary"):
+        assert BY_VALUE[value]["id"] in tagged
+    # The tag reaches the graph through the agent's own graph calls.
+    assert any("muddywater" in (i.get("tags") or []) and i.get("value") == "brendysubs.com"
+               for _, name, i in _tool_calls() if name.endswith("add_node"))
+    skipped = re.search(r"(\d+) opencti_lookup_indicator skipped \(no_api_key", _summary()["gaps_summary"])
+    assert skipped and f"records {skipped.group(1)} OpenCTI lookups skipped for lack of an API key" in PROSE
+
+
+def test_person_nodes_are_not_all_redacted():
+    people = [n for n in NODES if n["type"] == "person"]
+    redacted = [n for n in people if n["value"].startswith("[")]
+    assert len(people) == 2 and len(redacted) == 1
+    assert all(_edges(n["value"], "attributed_to", "MuddyWater") for n in people)
+    assert "Only the domain registrant's name and email are replaced by a placeholder." in PROSE
+    assert "Both `person` nodes carry the `muddywater` tag" in PROSE
+    # The guide points at the name without repeating it.
+    assert all(n["value"] not in DOC for n in people if n not in redacted)
 
 
 def test_report_figures():
     s = _summary()
     assert f"{len(s['key_findings'])} key findings" in PROSE
+    # Sources per finding are in the node metadata; the Report tab renders
+    # only the finding text (frontend/src/SharedView.jsx), so the guide must
+    # send the reader to the Node tab for them.
     assert all(f.get("sources") for f in s["key_findings"])
+    assert "key findings each with" not in PROSE
+    assert "leaves out: the sources each finding leans on (in the Metadata block)" in PROSE
+    writes = [t for t, name, i in _tool_calls()
+              if name.endswith("add_node") and i.get("value") == "investigation_summary"]
+    last = int(max(writes))
+    assert f"writing it {len(writes)} times, the last at +{last // 60}:{last % 60:02d}" in PROSE
+    lead = BY_VALUE["a4c7b861f9e2e20e5e3bbe867997ef7d97e087ab9e1721fcd0c58375c1d004d3"]
+    assert min(writes) < lead["created_at"] - T0 < max(writes)
     assert f"IOC list of {len(s['ioc_list'])} entries" in PROSE
     assert f"{len(s['pivot_suggestions'])} suggested next pivots" in PROSE
     assert s.get("pivots_not_attempted")

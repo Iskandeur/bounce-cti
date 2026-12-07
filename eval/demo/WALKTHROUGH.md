@@ -2,10 +2,13 @@
 
 A reading guide for the static demo (the case02 snapshot in this folder). The
 page opens on a graph with no instructions; this says where to click and what
-each stop shows. Every value, count and offset below is read from
-case02.json, and backend/tests/test_demo_walkthrough.py fails if one of them
-stops matching the file. No score is given here: the evaluation figures live
-in the README and in EVAL_RESULTS.md, not in a snapshot.
+each stop shows. The values, counts and offsets below are read from
+case02.json. backend/tests/test_demo_walkthrough.py checks that every
+backticked name exists in the file and recomputes the counts, the offsets and
+the edge and tag statements it lists; the rest of the prose is a reading of
+the file and of the page code, not something a test holds. No score is given
+here: the evaluation figures live in the README and in EVAL_RESULTS.md, not
+in a snapshot.
 
 ## What you are looking at
 
@@ -32,7 +35,10 @@ The right-hand panel has three tabs: Report, Node (click a node first) and
 Timeline. Offsets below are counted from the "agent started" line of the
 timeline to the moment the node was added to the graph.
 
-## Six stops, in the order of the run
+## Six stops
+
+The stops follow the story, not the clock: the offsets show that stop 4 was
+added before stops 2 and 3, and stop 6 before stop 5.
 
 | Stop | Node to click | Added at |
 | --- | --- | --- |
@@ -67,16 +73,20 @@ only its end. One wart to see for yourself: the node also still carries the
 before it was cleared.
 
 **4. The attribution, and what carries it.** `MuddyWater` has source
-`tag_promotion`: it was created because the sources tag the samples with that
-name, not because an analyst wrote it. Of the 27 `attributed_to` edges, 26
+`tag_promotion`: the node was created automatically from a `muddywater` tag,
+and every node carrying that tag gets an edge to it. Of the 27 `attributed_to` edges, 26
 come from `tag_promotion` and all 26 point at this node. They are a consequence of
-the tags, not 26 independent pieces of evidence. The one other
+the tags, not 26 independent pieces of evidence. The tags themselves were set
+by the agent in its own graph calls, sometimes repeating a label a source
+gave a sample, sometimes as its own inference: of the 26 edges, 11 start
+from a `hash` node and 15 from other nodes, among them `brendysubs.com`
+(stop 3) and the agent's own `investigation_summary`. The one other
 `attributed_to` edge goes to `UNC1549` and rests on a single antivirus label
 on a single sample. `MOIS` is tied in by `operated_by` edges whose source is
-`otx`. The summary node says in its own metadata that the knowledge base
-which would normally give a named-actor attribution had no key during this
-run (see the gaps summary there), so read the attribution as "what the public
-tags and reports say", at the confidence each node shows.
+`otx`. The gaps summary of the summary node records 14 OpenCTI lookups
+skipped for lack of an API key, so that source contributed nothing to this
+run. Read the attribution as the agent's labelling, built on public tags and
+reports, at the confidence each node shows.
 
 **5. A lead left open.** The node in the table (shown as main.py) is tagged
 `candidate_muddywater`. Its only edge is `communicates_with` to
@@ -87,10 +97,13 @@ confirming or dropping these two as a next step. The run stopped there: the
 lead is neither confirmed nor refuted in this snapshot.
 
 **6. The report.** Open the Report tab (or click `investigation_summary`):
-the summary, 14 key findings each with the sources it leans on, and an IOC
-list of 25 entries. The Node tab of the same node holds what the Report tab
-leaves out: the gaps summary, the pivots not attempted, and 8 suggested next
-pivots.
+the summary, 14 key findings and an IOC list of 25 entries. The offset in
+the table is when the node was first written; the timeline shows the agent
+writing it 3 times, the last at +20:56, and what the page displays is the
+final state. That is why the report can mention the stop 5 sample, added
+after the first version. The Node tab of the same node holds what the Report
+tab leaves out: the sources each finding leans on (in the Metadata block),
+the gaps summary, the pivots not attempted, and 8 suggested next pivots.
 
 Then open Timeline and scroll: tool calls in order, with the agent's short
 notes between them.
@@ -103,8 +116,13 @@ notes between them.
   graph, and one run says nothing about how often the agent is right.
 - The model is whatever the snapshot records ("opus" as a label, no version).
 - The timeline is reduced: tool results and the model's private reasoning
-  are stripped when a snapshot is made (see backend/demo_snapshot.py). The
-  registrant's name and email appear only as a placeholder in this file.
+  are stripped when a snapshot is made (see backend/demo_snapshot.py).
+- Only the domain registrant's name and email are replaced by a placeholder.
+  Other names are in the file as the sources returned them, including the
+  name on a code-signing certificate. Both `person` nodes carry the
+  `muddywater` tag and so an automatic `attributed_to` edge; for the
+  certificate name that edge says whose identity signed a sample, not who
+  operated it.
 - The agent's own retrospective (`lessons_learned`) is in the file but not on
   the canvas.
 - Nothing here was re-checked against the sources after the run. Values are
