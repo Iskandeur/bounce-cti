@@ -117,9 +117,11 @@ notes between them.
 - The model is whatever the snapshot records ("opus" as a label, no version).
 - The timeline is reduced: tool results and the model's private reasoning
   are stripped when a snapshot is made (see backend/demo_snapshot.py).
-- Only the domain registrant's name and email are replaced by a placeholder.
-  Other names are in the file as the sources returned them, including the
-  name on a code-signing certificate. Both `person` nodes carry the
+- The names of both `person` nodes are replaced by placeholders: the domain
+  registrant's name and email, and the name on a code-signing certificate,
+  wherever the run repeated it (a tag of a `hash` node, edge evidence, the
+  report, the timeline). The rest of the certificate (serial, issuer, dates)
+  is as the source returned it. Both `person` nodes carry the
   `muddywater` tag and so an automatic `attributed_to` edge; for the
   certificate name that edge says whose identity signed a sample, not who
   operated it.
