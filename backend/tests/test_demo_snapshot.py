@@ -267,6 +267,37 @@ def test_the_owner_gets_a_snapshot(api, db):
     assert len(body["snapshot"]["events"]) == 5
 
 
+def _with_a_person(db, inv):
+    db.add_node(inv, "person", "Jane Roe", {"emails": ["jane.roe@corp.test"]})
+    db.add_node(inv, "domain", "jane-roe.test", {})
+    db.add_edge(inv, "hash", "3df9" * 16, "person", "Jane Roe", "signed_by", evidence="signer Jane Roe")
+    _event(db, inv, {"kind": "agent_assistant", "msg": {"message": {"content": [
+        {"type": "text", "text": "Signed by ROE Jane (jane.roe@corp.test)."}]}}})
+
+
+def _assert_person_redacted(snap):
+    text = demo_snapshot.serialise(snap)
+    assert "Roe" not in text and "@" not in text and "jane-roe.test" in text
+    person = [n for n in snap["graph"]["nodes"] if n["type"] == "person"]
+    assert [n["value"] for n in person] == [demo_snapshot.PERSON_PLACEHOLDER]
+    assert demo_snapshot.people_problems(snap) == []
+
+
+def test_the_route_redacts_a_person_node(api, db):
+    uid, token = api.session()
+    inv = _investigation(db, user_id=uid)
+    _with_a_person(db, inv)
+    r = _get(api, token, f"/api/investigations/{inv}/demo_snapshot", label="Jane Roe's case")
+    assert r.status_code == 200, r.text
+    _assert_person_redacted(r.json()["snapshot"])
+
+
+def test_the_cli_redacts_a_person_node(db, tmp_path):
+    inv = _investigation(db)
+    _with_a_person(db, inv)
+    _assert_person_redacted(_cli().build_snapshot(db.DB_PATH, inv))
+
+
 def test_someone_else_gets_a_404(api, db):
     owner, _ = api.session()
     _, other = api.session()
