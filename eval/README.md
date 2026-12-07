@@ -78,6 +78,14 @@ Use `python3 scorer.py --exclude-leads` (or `score_case(..., exclude_leads=True)
 for the second reading; it writes `scored_noleads.json`. It withdraws credit
 only (penalties stay on the full graph) and is a lower bound.
 
+The comparison with the bare model takes the same option:
+`python3 baseline.py compare --out <dir> --bounce <dir> --exclude-leads --write`
+scores every side without that credit and writes `results_noleads.json` /
+`results_noleads.md`, never `results.json` / `results.md`. A bare run that
+follows the brief writes no lead, so in practice only the Bounce-CTI side moves.
+The gap between the two readings is a lower bound on what unratified leads
+contributed.
+
 ## Prospective cases (no write-up yet, EVAL_PROTOCOL §4.E)
 
 Seeds picked when first listed, every arm run in the same window, judged after a
