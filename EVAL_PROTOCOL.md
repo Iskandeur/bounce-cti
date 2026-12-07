@@ -156,6 +156,8 @@ Rules that keep the comparison honest:
 
 Results land in `eval/baseline/<date>/results.json` (scores, models, hosts read) and `results.md` (per case); `eval/results_digest.py` publishes the latest in `EVAL_RESULTS.md`. Raw answers and streams stay out of the repo (they can quote registrant records).
 
+**Known weakness of the matcher, and an option that reduces it (added 2026-12-07).** For the ground-truth types that name something (`actor`, `malware`, `ransomware`, `framework`, `kit`, `phishing_kit`, `tool`, `kit_fingerprint`, `ttp`), `scorer.has_node` counts the name as found when it appears in the **tags or metadata of any node**, whatever that node's type. With the context pool mounted, a `lead` node that no primary source ratified (`unverified`, `refuted`, `unverifiable`) satisfies NR on its own as soon as its sentence names the actor: `ctx_mcp._write_lead` copies the sentence into `metadata.claim`. Writing "this is probably X" as a lead is enough. `score_case(..., exclude_leads=True)` (CLI: `python3 scorer.py --exclude-leads`, written to `scored_noleads.json` / `scored_negatives_noleads.json`, never over the default files) withdraws the **credit** of every `lead` node without the `corroborated` tag, of every typed node still tagged `unverified` / `refuted` / `unverifiable`, and of the edges that touch them. Three things to know before reading the two scores side by side. (1) **Penalties stay on the full graph**: the hallucination check (hard gate on CAP, -15 on overall) and DC / RST still see the dropped nodes, so the option cannot raise CAP by hiding an invented `unverified` actor; for the same reason it does not change the RST of a negative case (`score_negative` only reports how many nodes the filter matches). (2) **It is a lower bound, not the measure**: a node that is not a lead and repeats the lead's name, typically the `report` summary quoting "unverified lead: possibly X", still satisfies NR and RQ `actor_hit` with the option on. The gap between the two readings is at least what unratified leads contributed, not all of it. (3) **Two differences with `context_pool.is_actionable`**, whose line it otherwise follows: a corroborated lead is kept (unless it also carries a non-ratified tag, which wins), and type and tags are compared case-insensitively where the backend compares exact case. The transcript is not filtered. The default is unchanged, so every published score is the reading that gives leads full credit. No published run has been re-scored with the option: `runs/` keeps scorecards, not `graph.json`. A run with `context_pool: true` should report both readings. Tests: `backend/tests/test_eval_scorer_leads.py`.
+
 ### 4.E Prospective cases — no answer key in the world at run time (added 2026-10-25)
 
 Why. §4.D's first runs (2026-10-21) found the web arm reading the write-up of its own case on 3 of the 5 fresh cases (2, 3, 12). On those, "Claude + web" beats Bounce-CTI by reading the ground truth. Bounce-CTI with the context pool mounted (2026-10-24, `context_pool: true`) made no web call on the 5 cases. Every case in §9 has its ground truth in a public write-up, so none of them can say what an investigation finds that nobody has published. A prospective case removes the answer key from the world at run time. The seed is picked when it is first listed, hours old, before anything is written about it, and every arm runs on it in the same window. The ground truth is what an independent feed lists **after** the runs, once a fixed horizon has passed.
@@ -393,7 +395,7 @@ If DC < 50: tool over-clustered on ProtonMail substring.
 > `3df9dcc4…` from Rapid7 "Muddying the Tracks: the State-Sponsored Shadow
 > Behind Chaos Ransomware" (2026, corroborated by ESET Dec-2025), with C2s
 > `moonzonet[.]com` / `uploadfiler[.]com` (+ IPs `172.86.126.208`,
-> `116.203.208.186`) and a "Donald Gay" code-signing cert
+> `116.203.208.186`) and a code-signing cert in a natural person's name
 > (`B674578D4BDB24CD58BF2DC884EAA658B7AA250C`). Same actor (Iran MOIS), same
 > hash→C2→sibling→JARM pivot. The **MuddyRot (Sekoia 2024) writeup below is
 > retained as the historical reference** — `eval/cases.py` is the operative
@@ -945,7 +947,9 @@ seeds as new false-positive classes appear in production triage.
 the main and followup phases concluded `legitimate` / `benign` at 31 nodes,
 which `score_negative` scores 100. The autonomous pivot drain then ran
 `urlhaus_host` on the CDN and graphed an ACRStealer / ClearFake cluster from
-its abuse URLs (65 nodes, 8 infra nodes tagged malicious, 3 kit/family nodes):
+its abuse URLs (65 nodes once the drain had written its last one, 66 in the
+scored export, the 66th being the `lessons_learned` report node written after
+it; 8 infra nodes tagged malicious, 3 kit/family nodes):
 RST 0. Read that way, the failure is the drain's, not the investigation's: the
 seed lineage itself stayed `cdn` / `benign` throughout. Fix: a CTI seed the run
 itself concluded legitimate is no longer drained (`agent_runner._concluded_benign`).
@@ -1006,6 +1010,9 @@ Carried forward from the research phase, reviewed for V2.
   on recall only. `scorer.score_case` / `score_negative` take an optional
   directory so any run can be scored, not only `/tmp/eval_run`. No case or
   rubric changed.
+- **v3.2** (2026-12-07) — `scorer.py --exclude-leads` scores a graph without
+  the credit of unratified context-pool leads; penalties are still read on the
+  full graph. The default is unchanged and no published score was re-computed.
 
 ---
 

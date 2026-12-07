@@ -74,6 +74,17 @@ EVAL_PROTOCOL). Score with `eval/scorer.py` as usual. Note the scorer counts a
 name (actor, family, tool) found in any node's metadata or tags, leads
 included: report the score both with and without lead nodes, or a name the
 model only read on the web counts as found.
+Use `python3 scorer.py --exclude-leads` (or `score_case(..., exclude_leads=True)`)
+for the second reading; it writes `scored_noleads.json`. It withdraws credit
+only (penalties stay on the full graph) and is a lower bound.
+
+The comparison with the bare model takes the same option:
+`python3 baseline.py compare --out <dir> --bounce <dir> --exclude-leads --write`
+scores every side without that credit and writes `results_noleads.json` /
+`results_noleads.md`, never `results.json` / `results.md`. A bare run that
+follows the brief writes no lead, so in practice only the Bounce-CTI side moves.
+The gap between the two readings is a lower bound on what unratified leads
+contributed.
 
 ## Prospective cases (no write-up yet, EVAL_PROTOCOL §4.E)
 
@@ -115,8 +126,10 @@ needed (mechanism: `backend/fixtures.py`).
 ```bash
 # Capture one case, for that investigation only (no .env change). Capture is
 # admin-only, so this run's cookie jar logs in with the ADMIN PIN (sent on stdin,
-# so it stays out of the process list and the shell history).
-printf '{"pin":"%s"}' "$BOUNCE_ADMIN_PIN" | curl -s -c /tmp/cookies.txt -X POST \
+# so it stays out of the process list and the shell history). ADMIN_PIN is the
+# server's variable (.env.example); it must be set in THIS shell too, or the
+# command sends an empty PIN.
+printf '{"pin":"%s"}' "${ADMIN_PIN:?set ADMIN_PIN in this shell}" | curl -s -c /tmp/cookies.txt -X POST \
   -H 'Content-Type: application/json' -d @- https://bounce.alexandre-pinoteau.fr/api/auth/login
 cd /tmp/eval_run && FORCE_NEW=1 BOUNCE_EVAL_CAPTURE=1 python3 sequential_runner.py 2
 # The runner gives up on a 403 and stops a run the server did not acknowledge
@@ -152,6 +165,16 @@ deploy that touches the stream reader, add `--prove-fix` with the deploy time:
 it also needs one line of 64 KiB or more logged in full before it says 0. Every run under
 `runs/` predates the 2026-10-15 fix: 62 of their 99 scored investigations still
 in the database are cut this way (EVAL_PROTOCOL §4.A note).
+
+## Reach audit (why did Bounce-CTI miss a node?)
+
+`eval/baseline.py compare` lists the ground-truth nodes each side missed.
+`python3 eval/reach_audit.py <results.json> CASE=INV_ID ... --db data/bounce.db`
+(read-only, `--json` for a machine-readable report) then says, for each node
+Bounce-CTI missed, whether the value was in a logged response of a CTI source
+(`mcp__cti__*`) of that run. It is a substring search, and responses too large
+to be logged are counted but not searched: read the limits in its docstring. The 2026-10-21 bench:
+[`baseline/2026-10-21/reach.md`](baseline/2026-10-21/reach.md).
 
 ## Demo snapshots (static demo, roadmap J3)
 

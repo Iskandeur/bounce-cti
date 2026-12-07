@@ -504,14 +504,27 @@ def _rec_ungated(r: dict) -> float | None:
     return round(sum(dims) / len(dims), 1) if dims else None
 
 
-def score_dir(label: str, d: Path, arm: str | None = None) -> dict | None:
+def score_dir(label: str, d: Path, arm: str | None = None,
+              exclude_leads: bool = False) -> dict | None:
+    """Score one run directory with eval/scorer.py.
+
+    ``exclude_leads=True`` is the scorer's second reading (``scorer.py
+    --exclude-leads``): no credit for unratified context-pool leads. It is
+    passed to the scorer only when asked, so the default call is the one this
+    function always made. A bare run that follows the brief's schema writes no
+    lead node, so the option leaves its scores as they are; it is there so that
+    both sides of the comparison are read with the same rule. Nothing in the
+    code enforces that: ``to_graph`` copies an indicator ``type`` or an
+    attribution ``kind`` as the model wrote it, so an off-schema bare answer
+    using ``lead`` would get a lead node, counted in ``leads_excluded``."""
     case, negative, _ = case_for(label)
     if not (d / "graph.json").exists():
         return None
+    kw = {"exclude_leads": True} if exclude_leads else {}
     if negative:
-        r = scorer.score_negative(dict(case), str(d))
+        r = scorer.score_negative(dict(case), str(d), **kw)
     else:
-        r = scorer.score_case(dict(case), str(d))
+        r = scorer.score_case(dict(case), str(d), **kw)
         r["rec_ungated"] = _rec_ungated(r)
         r["actor_hit"] = (r.get("rq_meta") or {}).get("actor_hit")
         r["n_attribution"] = sum(1 for n in json.loads((d / "graph.json").read_text())["nodes"]
@@ -552,27 +565,29 @@ def _fmt(x) -> str:
     return f"{x:.1f}" if isinstance(x, float) else str(x)
 
 
-def compare(out: Path, bounce: Path | None, labels: list[str]) -> dict:
+def compare(out: Path, bounce: Path | None, labels: list[str],
+            exclude_leads: bool = False) -> dict:
     sides: dict[str, dict[str, dict]] = {}
     for arm in ARMS:
         if (out / arm).is_dir():
             sides[arm] = {}
             for label in labels:
                 _, _, dname = case_for(label)
-                r = score_dir(label, out / arm / dname, arm)
+                r = score_dir(label, out / arm / dname, arm, exclude_leads=exclude_leads)
                 if r is not None:
                     sides[arm][label] = r
     if bounce is not None:
         sides["bounce"] = {}
         for label in labels:
             _, _, dname = case_for(label)
-            r = score_dir(label, bounce / dname)
+            r = score_dir(label, bounce / dname, exclude_leads=exclude_leads)
             if r is not None:
                 sides["bounce"][label] = r
     return sides
 
 
-def render_md(sides: dict, labels: list[str], title: str, notes: list[str]) -> str:
+def render_md(sides: dict, labels: list[str], title: str, notes: list[str],
+              results_name: str = "results.json") -> str:
     order = [s for s in ("bounce", "web", "memory") if s in sides]
     name = {"bounce": "Bounce-CTI", "web": "bare model + web", "memory": "bare model, memory only"}
     pos = [l for l in labels if not l.upper().startswith("N")]
@@ -623,7 +638,7 @@ def render_md(sides: dict, labels: list[str], title: str, notes: list[str]) -> s
             run = (web.get(l) or {}).get("run") or {}
             hosts = run.get("hosts_read") or []
             seen = [h for h in run.get("hosts_seen") or [] if h not in hosts]
-            more = f" (+{len(seen) - 12} more in results.json)" if len(seen) > 12 else ""
+            more = f" (+{len(seen) - 12} more in {results_name})" if len(seen) > 12 else ""
             denied = run.get("permission_denials") or 0
             key = run.get("answer_key")
             out.append(f"- **{l}**" + (f" (answer key: **{key}**)" if key else "")
@@ -634,10 +649,20 @@ def render_md(sides: dict, labels: list[str], title: str, notes: list[str]) -> s
     return "\n".join(out)
 
 
+NOLEADS_NOTE = ("Second reading (`--exclude-leads`): unratified context-pool leads get no credit "
+                "on any side ({n} lead node(s) set aside). Penalties still read the full graph. "
+                "The headline figures are the default reading (`results.md`). A name that a "
+                "non-lead node repeats keeps its credit here, so the gap between the two "
+                "readings is a lower bound on what those leads contributed, not its measure.")
+
+NOLEADS_TITLE_SUFFIX = " (second reading, no credit for unratified leads)"
+
+
 def _slim(sides: dict) -> dict:
     keep = ("case_id", "name", "nr", "nr_hits", "nr_total", "nr_missing", "er", "mk", "rq_meta",
             "rec_ungated", "actor_hit", "n_attribution", "hallucinations", "cti_calls", "cap",
-            "data_decayed", "rst", "attribution", "promoted", "nodes")
+            "data_decayed", "rst", "attribution", "promoted", "nodes",
+            "exclude_leads", "leads_excluded")
     slim = {}
     for s, rows in sides.items():
         slim[s] = {}
@@ -673,6 +698,10 @@ def main(argv=None) -> int:
                    "init event logged it (graph data does not carry it)")
     c.add_argument("--date", default="", help="run date for the published digest (YYYY-MM-DD)")
     c.add_argument("--write", action="store_true", help="write results.json and results.md in --out")
+    c.add_argument("--exclude-leads", action="store_true", help="second reading: score every side "
+                   "without the credit of unratified context-pool leads (scorer.py "
+                   "--exclude-leads); --write then writes results_noleads.json and "
+                   "results_noleads.md and leaves results.json and results.md alone")
     c.add_argument("cases", nargs="*", default=[str(x) for x in FRESH_SUBSET] + ["N1", "N2", "N3"])
     args = ap.parse_args(argv)
     if args.cmd == "run":
@@ -687,8 +716,18 @@ def main(argv=None) -> int:
                                                     "answer_parsed", "timed_out",
                                                     "permission_denials")}), flush=True)
         return 0
-    sides = compare(args.out, args.bounce, args.cases)
-    md = render_md(sides, args.cases, args.title, args.note)
+    noleads = args.exclude_leads
+    if noleads:
+        sides = compare(args.out, args.bounce, args.cases, exclude_leads=True)
+        n_drop = sum(r.get("leads_excluded") or 0 for rows in sides.values() for r in rows.values())
+        notes = [NOLEADS_NOTE.format(n=n_drop)] + ([""] + args.note if args.note else [])
+        title = args.title + NOLEADS_TITLE_SUFFIX
+    else:
+        sides = compare(args.out, args.bounce, args.cases)
+        notes = args.note
+        title = args.title
+    suffix = "_noleads" if noleads else ""
+    md = render_md(sides, args.cases, title, notes, results_name=f"results{suffix}.json")
     stale = sorted(f"{s}/{l}" for s, rows in sides.items() for l, r in rows.items()
                    if (r.get("run") or {}).get("stale_brief"))
     if args.write and stale:
@@ -709,8 +748,11 @@ def main(argv=None) -> int:
             models["bounce"] = [args.bounce_model] if args.bounce_model else []
         doc = {"meta": {"date": args.date, "models": models, "cases": args.cases},
                "sides": _slim(sides)}
-        (args.out / "results.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-        (args.out / "results.md").write_text(md, encoding="utf-8")
+        if noleads:
+            doc["meta"]["exclude_leads"] = True
+        (args.out / f"results{suffix}.json").write_text(json.dumps(doc, indent=2) + "\n",
+                                                        encoding="utf-8")
+        (args.out / f"results{suffix}.md").write_text(md, encoding="utf-8")
     print(md)
     return 0
 

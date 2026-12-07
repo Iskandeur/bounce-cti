@@ -1233,7 +1233,8 @@ def _concluded_benign(nodes: list[dict]) -> dict | None:
     (`cdn.jsdelivr.net`, 2026-10-21) main + followup concluded benign at 31
     nodes, then three drain rounds ran urlhaus_host on the CDN and graphed an
     unrelated ACRStealer/ClearFake cluster from its 332 abuse URLs (31 → 65
-    nodes, 8 infra nodes tagged malicious, 3 kit/family nodes → RST 0)."""
+    nodes, 66 in the scored export once the `lessons_learned` report node was
+    written; 8 infra nodes tagged malicious, 3 kit/family nodes → RST 0)."""
     hypotheses = []
     assessment = None
     seeds = []

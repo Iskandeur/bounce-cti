@@ -695,6 +695,22 @@ These add 29 MCP tools, taking the total to ~86. The `circl_hash_lookup`,
 that steer the agent into NSRL defusion, tor-exit defusion, typosquat
 add-nodes, leak triage, and threat-cluster expansion respectively.
 
+`otx_domain`, `otx_ip` and `otx_file` also go through `with_hints`. When a
+pulse carries a structured `malware_families` or `adversary` value, the response
+gains a `PIVOT_HINT:` line asking the agent to record the family as a `report`
+node with `metadata.malware_family`, sourced to the pulse (the convention the
+agent prompt already uses for ThreatFox), or the adversary as metadata on the
+indicator node, since one pulse is not corroborated attribution. Pulses are
+community-authored text: a name is repeated only if it is a short plain name
+(conservative charset, 48 characters, 4 words at most), exactly as written;
+any other value is withheld and the agent is pointed at the raw field, never
+shown a rewritten or truncated name. Filler values (`None`, `Unknown`, `N/A`)
+are ignored. Names are deduplicated and capped (5 families, 3 adversaries).
+Pulse titles are free text and are never parsed or quoted; pulses without
+structured attribution only trigger a generic reminder to read them. The source
+returns at most 10 pulses per indicator, and the hint says so when the list was
+truncated. The effect on evaluation scores has not been measured.
+
 ### `backend/mcp_servers/dd_mcp.py`
 MCP server for the **Due-Diligence (KYB) source pool** (`mcp__dd__*`), mounted
 for investigations whose vertical is `dd` (separate from the CTI pool — disjoint
@@ -1180,6 +1196,12 @@ no API key (roadmap J3).
   token usage, the MCP config path and working directory, thinking blocks, and
   everything but the text and tool calls of an assistant message. Report chats
   never go in. Plus `share.demo`: format, label, model, export time.
+  One thing is rewritten, so a snapshot is no longer byte-for-byte the share
+  view: `redact_people` (on by default in `from_view`, hence in the route and
+  the CLI) replaces the name of every `person` node and the person's
+  addresses by placeholders wherever the snapshot repeats them. Its limits
+  (surname alone, name inside a host name, ids kept) are in its docstring and
+  in `eval/demo/README.md`.
 - **Checks** (`demo_snapshot.check`): the value of any secret of the instance
   that ran the investigation, or a caller-forbidden word, refuses the snapshot;
   a credential shape (`key=…`, `Bearer …`) is a warning that shows only the part

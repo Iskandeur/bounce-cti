@@ -960,7 +960,10 @@ mirrored). Merging a Dependabot PR deploys to production like any other commit.
   read-only page of real investigations (`npm run build:demo`), for readers
   with no PIN. A snapshot is exactly what a share link with graph + report +
   timeline shows (`graph_store.share_view`, which `get_share_payload` wraps:
-  change one, you change both), minus agent session ids, usage and local paths.
+  change one, you change both), minus agent session ids, usage and local paths,
+  and with the names and addresses of `person` nodes replaced by placeholders
+  (`redact_people`, on by default in `from_view`: the route and the CLI both
+  get it; limits in its docstring).
   It is refused when it holds a secret of the instance that ran the
   investigation, so it is made where those secrets are readable: the owner
   route `GET /api/investigations/{id}/demo_snapshot` (server env) or
