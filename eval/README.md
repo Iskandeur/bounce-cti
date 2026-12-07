@@ -158,8 +158,9 @@ in the database are cut this way (EVAL_PROTOCOL §4.A note).
 `eval/baseline.py compare` lists the ground-truth nodes each side missed.
 `python3 eval/reach_audit.py <results.json> CASE=INV_ID ... --db data/bounce.db`
 (read-only, `--json` for a machine-readable report) then says, for each node
-Bounce-CTI missed, whether the value was in a tool result of that run. It is a
-substring search: read the limits in its docstring. The 2026-10-21 bench:
+Bounce-CTI missed, whether the value was in a logged response of a CTI source
+(`mcp__cti__*`) of that run. It is a substring search, and responses too large
+to be logged are counted but not searched: read the limits in its docstring. The 2026-10-21 bench:
 [`baseline/2026-10-21/reach.md`](baseline/2026-10-21/reach.md).
 
 ## Demo snapshots (static demo, roadmap J3)
