@@ -260,3 +260,12 @@ def test_compare_renders_every_side_and_the_hosts_the_web_arm_read(tmp_path):
     slim = bl._slim(sides)
     json.dumps(slim)  # serialisable
     assert slim["web"]["2"]["run"]["hosts_read"] == ["www.rapid7.com"]
+
+
+def test_a_defanged_link_in_a_search_result_does_not_end_the_run():
+    parsed = {"tool_calls": [{"id": "s", "name": "WebSearch", "input": {"query": "q"}},
+                             {"id": "f", "name": "WebFetch", "input": {"url": "http://evil[.]example/a"}}],
+              "tool_results": [{"id": "s", "text": "see http://evil[.]example and https://ok.example/x"},
+                               {"id": "f", "text": ""}]}
+    assert bl.hosts_seen(parsed) == ["ok.example"]
+    assert bl.hosts_read(parsed) == ["http://evil[.]example/a"]

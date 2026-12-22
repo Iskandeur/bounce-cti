@@ -382,6 +382,16 @@ def to_transcript(parsed: dict) -> dict:
     return {"entries": entries}
 
 
+def _host(url: str) -> str | None:
+    """None for a URL urlparse refuses. Search results carry defanged links, and
+    "http://evil[.]com" raises ValueError: on 2026-12-22 one such link ended a
+    finished run before its run.json (and its started_at) was written."""
+    try:
+        return urlparse(url).hostname
+    except ValueError:
+        return None
+
+
 def hosts_read(parsed: dict) -> list[str]:
     """Hosts of the pages actually fetched (a refused fetch read nothing)."""
     denied = {r["id"] for r in parsed["tool_results"] if _DENIED_RE.search(r["text"] or "")}
@@ -389,7 +399,7 @@ def hosts_read(parsed: dict) -> list[str]:
     for c in parsed["tool_calls"]:
         url = (c.get("input") or {}).get("url")
         if url and c.get("id") not in denied:
-            hosts.add(urlparse(url).hostname or url)
+            hosts.add(_host(url) or url)
     return sorted(h for h in hosts if h)
 
 
@@ -404,7 +414,7 @@ def hosts_seen(parsed: dict) -> list[str]:
     for r in parsed["tool_results"]:
         if r["id"] in search_ids and not _DENIED_RE.search(r["text"] or ""):
             for url in _URL_RE.findall(r["text"] or ""):
-                h = urlparse(url).hostname
+                h = _host(url)
                 if h:
                     hosts.add(h)
     return sorted(hosts)
