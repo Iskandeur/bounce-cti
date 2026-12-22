@@ -42,6 +42,23 @@ def _node(gm, value, type_="lead"):
     return None
 
 
+def _source_answered(tool, value, call_id="c1"):
+    """Record a source call whose answer contains ``value``: a cited source must
+    have answered in this investigation (backend/citation.py)."""
+    import json
+    from backend import graph_store
+    with graph_store.conn() as c:
+        for kind, block in (
+            ("agent_assistant", {"type": "tool_use", "id": call_id, "name": tool,
+                                 "input": {"q": value}}),
+            ("agent_user", {"type": "tool_result", "tool_use_id": call_id,
+                            "content": [{"type": "text", "text": json.dumps({"v": value})}]}),
+        ):
+            msg = {"message": {"content": [block]}}
+            c.execute("INSERT INTO events(investigation_id, kind, payload, created_at) "
+                      "VALUES (?,?,?,0)", ("inv-lifecycle", kind, json.dumps({"kind": kind, "msg": msg})))
+
+
 # ── The tier boundary, enforced in the store ───────────────────────────────
 
 def test_memory_sourced_ip_is_collapsed_to_a_lead(gm):
@@ -70,6 +87,7 @@ def test_web_sourced_node_is_also_collapsed(gm):
 
 def test_real_source_is_untouched(gm):
     """Regression guard: the tier boundary must not affect ordinary sources."""
+    _source_answered("mcp__cti__crtsh_subdomains", "observed.example")
     res = gm._add_node_impl(type="domain", value="observed.example",
                             source="crtsh", confidence=0.8)
     assert res["type"] == "domain"
@@ -129,6 +147,7 @@ def test_refuting_a_lead_is_a_valid_terminal_state(gm):
 
 def test_corroboration_promotes_to_a_real_typed_node(gm):
     gm._add_node_impl(type="lead", value="claim D", source="parametric_memory")
+    _source_answered("mcp__cti__dns_resolve", "198.51.100.9")
     out = gm.corroborate_lead(
         "claim D", "corroborated",
         evidence_tool="mcp__cti__dns_resolve", evidence_value="198.51.100.9",

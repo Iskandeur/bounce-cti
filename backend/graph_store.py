@@ -558,12 +558,12 @@ def add_edge(inv_id: str, src_type: str, src_value: str, dst_type: str, dst_valu
                 "INSERT INTO nodes(id, investigation_id, type, value, metadata, tags, confidence, source, created_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?)",
                 (nid, inv_id, ntype, nval, json.dumps({"sources_seen": ["edge_autostub"]}),
-                 json.dumps(["phantom_autostub"]), 0.3, "edge_autostub", now),
+                 json.dumps(["phantom_autostub", "unverified"]), 0.3, "edge_autostub", now),
             )
             stub_evt = {"kind": "node_added", "node": {
                 "id": nid, "type": ntype, "value": nval,
                 "metadata": {"sources_seen": ["edge_autostub"]},
-                "tags": ["phantom_autostub"], "confidence": 0.3,
+                "tags": ["phantom_autostub", "unverified"], "confidence": 0.3,
                 "source": "edge_autostub", "created_at": now}}
             c.execute("INSERT INTO events(investigation_id, kind, payload, created_at) VALUES (?,?,?,?)",
                       (inv_id, stub_evt["kind"], json.dumps(stub_evt), now))
@@ -579,8 +579,35 @@ def add_edge(inv_id: str, src_type: str, src_value: str, dst_type: str, dst_valu
             c.execute("INSERT INTO events(investigation_id, kind, payload, created_at) VALUES (?,?,?,?)",
                       (inv_id, event["kind"], json.dumps(event), now))
         except sqlite3.IntegrityError:
-            pass
+            # First write wins, except over a lead edge (a tag promotion or a
+            # failed citation, backend/citation.py): a checked one replaces it.
+            row = c.execute("SELECT source FROM edges WHERE id=?", (eid,)).fetchone()
+            old_src = str(row["source"] or "") if row else ""
+            new_src = str(source or "")
+            def _lead(s):
+                return s == "tag_promotion" or s.startswith("unverified:")
+            if row and _lead(old_src) and not _lead(new_src):
+                c.execute("UPDATE edges SET evidence=?, source=?, confidence=? WHERE id=?",
+                          (evidence, source, confidence, eid))
+                event = {"kind": "edge_updated", "edge": {"id": eid, "src": src, "dst": dst,
+                                                         "relation": relation, "evidence": evidence,
+                                                         "source": source, "confidence": confidence}}
+                c.execute("INSERT INTO events(investigation_id, kind, payload, created_at) VALUES (?,?,?,?)",
+                          (inv_id, event["kind"], json.dumps(event), now))
     return {"id": eid, "src": src, "dst": dst, "relation": relation}
+
+
+def remove_node_tag(inv_id: str, node_id: str, tag: str) -> None:
+    """Drop one tag from a node (no-op when absent)."""
+    with conn() as c:
+        row = c.execute("SELECT tags FROM nodes WHERE id=? AND investigation_id=?",
+                        (node_id, inv_id)).fetchone()
+        if not row:
+            return
+        tags = json.loads(row["tags"] or "[]")
+        if tag in tags:
+            c.execute("UPDATE nodes SET tags=? WHERE id=?",
+                      (json.dumps([t for t in tags if t != tag]), node_id))
 
 
 def tag_node(inv_id: str, type_: str, value: str, tag: str):
