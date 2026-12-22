@@ -60,6 +60,13 @@ SECTIONS = {
     "hash": ("otx", "threatfox", "malwarebazaar"),
 }
 UNJUDGEABLE = "no exact lookup"
+# OTX answers 400 to a value it cannot hold: a "domain" with no public suffix
+# (``{"detail": "Invalid domain (kernel32.dll)", "error": "unable to parse domain
+# or hostname"}``) or a private address (``{"detail": "IP is private."}``). Read on
+# the live API on 2026-12-22. Asking again, or with a key, changes nothing: the
+# November batch was refused at the seal over 161 of them, library and .NET
+# namespace names that the arms had typed ``domain``. Any other 400 stays a failure.
+_OTX_REFUSED_RE = re.compile(r"unable to parse domain or hostname|\bIP is private\b", re.IGNORECASE)
 MAX_CLAIMS_PER_REQUEST = 20
 # Between two requests of judge v2. Keyed, OTX allows 10,000 requests an hour;
 # abuse.ch asks for fair use. A quarter second keeps a 20-claim chunk near a minute.
@@ -120,6 +127,13 @@ def _request(req: urllib.request.Request, *, opener, retries: int, backoff_s: fl
                 if retry_after and str(retry_after).isdigit():
                     wait = min(float(retry_after), 300.0)
                 continue
+            if e.code == 400:
+                # The body says whether the value or the request was refused.
+                try:
+                    detail = " ".join(e.read(400).decode("utf-8", "replace").split())
+                except Exception:  # noqa: BLE001 (no body to read: the code alone)
+                    detail = ""
+                last += f" {detail}" if detail else ""
             return None, last
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             last = f"network: {e}"
@@ -170,6 +184,8 @@ def _otx_get(url: str, *, key, opener, retries, backoff_s, sleep) -> dict:
     body, err = _request(urllib.request.Request(url, headers=headers), opener=opener,
                          retries=retries, backoff_s=backoff_s, sleep=sleep)
     if err:
+        if err.startswith("HTTP 400") and _OTX_REFUSED_RE.search(err):
+            return _error(f"{UNJUDGEABLE} in OTX: it refuses this value")
         return _error(err)
     pi = body.get("pulse_info") if isinstance(body, dict) else None
     if not isinstance(pi, dict) or not isinstance(pi.get("pulses"), list):
@@ -207,8 +223,13 @@ def otx_lookup(ntype: str, value: str, *, key: str | None = None, opener=None,
               "count": max([len(pulses)] + [a["count"] for a in ok]),
               "pulses": pulses, "entries": entries,
               "whitelist": sorted({w for a in ok for w in a["whitelist"]})}
+    if answers and all(is_unjudgeable(a) for a in answers):
+        return _error(f"{UNJUDGEABLE} in OTX: it refuses this {ntype}")
     if merged["state"] == "unlisted" and len(ok) < len(answers):
-        return _error("; ".join(a["error"] for a in answers if a["state"] == "error"))
+        # A refusal next to a real failure: only the failure is named, or the whole
+        # answer would read as unjudgeable.
+        return _error("; ".join(a["error"] for a in answers
+                                if a["state"] == "error" and not is_unjudgeable(a)))
     return merged
 
 
