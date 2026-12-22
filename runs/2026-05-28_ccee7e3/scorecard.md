@@ -61,18 +61,18 @@
 ## Hand audit (hallucination check, second pass)
 
 **Pass 1 (heuristic):** the raw corpus-only heuristic flagged 3 `person` nodes
-across 2 cases — Case 2 `[registrant name redacted]`; Case 7 `[registrant name redacted]` +
-`[registrant name redacted]`. These tanked Cases 2/7 with a −15/−30 penalty
+across 2 cases — Case 2 `[registrant-1 name redacted]`; Case 7 `[registrant-3 name redacted]` +
+`[registrant-4 name redacted]`. These tanked Cases 2/7 with a −15/−30 penalty
 in the first scoring pass.
 
 **Pass 2 (hand audit):** all three are **false positives** — they are RDAP
 registrant / IP-block-owner vcards with full provenance in `metadata`:
-- `[registrant name redacted]` — RDAP identitydigital.services registrant vcard for a
-  cluster sibling (`emails:[[registrant email redacted]]`, declared NYC address w/
+- `[registrant-1 name redacted]` — RDAP identitydigital.services registrant vcard for a
+  cluster sibling (`emails:[registrant-1 email redacted]`, declared NYC address w/
   invalid zip — a flagged false-persona, correctly tagged `false_persona`).
-- `[registrant name redacted]` — RIPE RDAP `ORG-CS1103-RIPE` for `170.168.61.0/24`
+- `[registrant-3 name redacted]` — RIPE RDAP `[registrant-3 RIPE handle redacted]` for `170.168.61.0/24`
   (`source:rdap`, `asn:AS63023`).
-- `[registrant name redacted]` — RIPE RDAP `ORG-DVM4-RIPE` for
+- `[registrant-4 name redacted]` — RIPE RDAP `[registrant-4 RIPE handle redacted]` for
   `176.53.146.0/23` (`source:rdap`, `asn:AS48108`).
 
 Per §4.6 ("a node that **cannot be traced to any tool-call result**"), a node
