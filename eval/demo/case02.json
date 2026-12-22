@@ -3651,7 +3651,7 @@
      "content": [
       {
        "type": "text",
-       "text": "Big break: `mazafakaerindahouse.info` RDAP exposes a **non-privacy registrant** `[registrant name redacted]` with operator email `[registrant email redacted]` (also appears as the SOA rname `[registrant email redacted, SOA rname form]`) — strong operator pivot. Also: `162.0.230.185` presents cert CN `brendysubs.com` and its JARM `27d40d40d00040d00042d43d0000004ac24e77d76646867f0f6a0c6d9b9bb0` is near-identical to moonzonet.com's `27d40d40d00040d1dc42d43d00041d6183ff...` — same TLS stack. Expanding infrastructure."
+       "text": "Also: `162.0.230.185` presents cert CN `brendysubs.com` and its JARM `27d40d40d00040d00042d43d0000004ac24e77d76646867f0f6a0c6d9b9bb0` is near-identical to moonzonet.com's `27d40d40d00040d1dc42d43d00041d6183ff...` — same TLS stack. Expanding infrastructure."
       }
      ]
     }
@@ -3726,7 +3726,6 @@
         "metadata": {
          "role": "C2_origin",
          "evidence_source": "A record for mazafakaerindahouse.info",
-         "soa_rname": "[registrant email redacted, SOA rname form]",
          "ns": "regway.com (dns1-4)"
         },
         "tags": [
@@ -3757,118 +3756,6 @@
         "relation": "resolves_to",
         "evidence": "dns_resolve A record (direct origin, not CDN)",
         "source": "dns"
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792484800.0205114,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_node",
-       "input": {
-        "type": "email",
-        "value": "[registrant email redacted]",
-        "metadata": {
-         "role": "registrant+operator",
-         "evidence_source": "RDAP registrant for mazafakaerindahouse.info AND SOA rname '[registrant email redacted, SOA rname form]' (same local-part — double hit, high-confidence operator email)",
-         "rdap_name": "[registrant name redacted]",
-         "rdap_phone": "[registrant phone redacted]",
-         "rdap_address": "[registrant address redacted]"
-        },
-        "tags": [
-         "operator",
-         "muddywater",
-         "non_privacy"
-        ],
-        "source": "rdap,dns"
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792484803.5770733,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_node",
-       "input": {
-        "type": "person",
-        "value": "[registrant name redacted]",
-        "metadata": {
-         "emails": [
-          "[registrant email redacted]"
-         ],
-         "evidence": [
-          "RDAP registrant of mazafakaerindahouse.info (MuddyWater C2)",
-          "SOA rname [registrant email redacted, SOA rname form] corroborates same identity across TWO data planes",
-          "address [registrant address redacted]",
-          "phone [registrant phone redacted]"
-         ],
-         "confidence": "operator_pseudonym — convergent across RDAP+DNS SOA for a confirmed MuddyWater C2 domain, but likely a persona not a real identity"
-        },
-        "tags": [
-         "operator_persona",
-         "muddywater"
-        ],
-        "source": "rdap,dns"
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792484805.8441129,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_edge",
-       "input": {
-        "src_type": "domain",
-        "src_value": "mazafakaerindahouse.info",
-        "dst_type": "email",
-        "dst_value": "[registrant email redacted]",
-        "relation": "registered_by",
-        "evidence": "RDAP vcard email for mazafakaerindahouse.info registrant [registrant name redacted]; SOA rname '[registrant email redacted, SOA rname form]' matches local-part",
-        "source": "rdap,dns"
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792484807.6418827,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_edge",
-       "input": {
-        "src_type": "email",
-        "src_value": "[registrant email redacted]",
-        "dst_type": "person",
-        "dst_value": "[registrant name redacted]",
-        "relation": "identified_as",
-        "evidence": "RDAP vcard fn + email pair",
-        "source": "rdap"
        }
       }
      ]
@@ -4490,7 +4377,7 @@
        "type": "tool_use",
        "name": "mcp__cti__whoxy_reverse",
        "input": {
-        "email": "[registrant email redacted]"
+        "email": ""
        }
       }
      ]
@@ -4507,7 +4394,7 @@
        "type": "tool_use",
        "name": "mcp__cti__whoxy_reverse",
        "input": {
-        "name": "[registrant name redacted]"
+        "name": ""
        }
       }
      ]
@@ -4573,7 +4460,7 @@
         "type": "report",
         "value": "budget_extension_65",
         "metadata": {
-         "reason": "last ~5 calls produced 4 JARMs (incl. near-identical 27d40d40 pair), 3 certs, operator email + person ([registrant email redacted] / [registrant name redacted] from RDAP+SOA double-hit), 2 ASNs, 1 new direct origin IP (149.33.7.161, dedicated — not shared), 1 new candidate C2 (brendysubs.com via cert CN on 162.0.230.185). Shared-hosting flag applied to 162.0.230.185 (119 unrelated co-residents). Zero whoxy balance means we must pursue cluster via certspotter/netlas_jarm/crtsh_serial instead.",
+         "reason": "last ~5 calls produced 4 JARMs (incl. Shared-hosting flag applied to 162.0.230.185 (119 unrelated co-residents). Zero whoxy balance means we must pursue cluster via certspotter/netlas_jarm/crtsh_serial instead.",
          "calls_so_far": 65,
          "discriminating_fingerprints_last5": 10,
          "next_focus": [
@@ -4932,7 +4819,7 @@
        "type": "tool_use",
        "name": "mcp__cti__emailrep_check",
        "input": {
-        "email": "[registrant email redacted]"
+        "email": ""
        }
       }
      ]
@@ -5431,7 +5318,7 @@
         "type": "report",
         "value": "investigation_summary",
         "metadata": {
-         "summary": "SHA256 3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90 is a MuddyWater (Iranian APT 'Seedworm') malware sample (Darkcomp variant), 50/70 VT detections, masquerading as 'WebView2.exe'/'Game.exe'. Attributed by convergent evidence: VT suggested label 'trojan.muddywater/darkcomp' (15 engines name muddywater explicitly), MalwareBazaar signature=MuddyWater with tag 'moonzonet-com', 21 OTX pulses naming Seedworm as adversary, Microsoft label 'Backdoor:Win64/PygmyHog.B!dha', ReversingLabs 'Win64.Trojan.Darkcomp'. Confirmed C2 domain moonzonet.com (ThreatFox id=1832450 confidence 100 botnet_cc tagged iran/muddywater/stagecomp). Sibling MuddyWater infrastructure recovered via a tight 2026-03-05 MalwareBazaar reporter-cluster: alt C2 domain mazafakaerindahouse.info (direct origin 149.33.7.161 on 3NT/Hivelocity AS29802 bulletproof), C2 IP 46.30.188.99 (Crowncloud-NL AS199959), shared-hosting C2 IP 162.0.230.185 (Namecheap AS22612), plus sibling samples a92d28f1... (DIDS.exe, Stagecomp), 1319d474... (visualwincomp.exe, Darkcomp), 27a5d818... (dbconfig.dll), b78d3527..., 6e9b31cf... (main.zip). Operator persona '[registrant name redacted]' / email [registrant email redacted] surfaced via a convergent RDAP+DNS-SOA double-hit on mazafakaerindahouse.info — strong operator pivot even if the name itself is a cover identity.",
+         "summary": "SHA256 3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90 is a MuddyWater (Iranian APT 'Seedworm') malware sample (Darkcomp variant), 50/70 VT detections, masquerading as 'WebView2.exe'/'Game.exe'. Attributed by convergent evidence: VT suggested label 'trojan.muddywater/darkcomp' (15 engines name muddywater explicitly), MalwareBazaar signature=MuddyWater with tag 'moonzonet-com', 21 OTX pulses naming Seedworm as adversary, Microsoft label 'Backdoor:Win64/PygmyHog.B!dha', ReversingLabs 'Win64.Trojan.Darkcomp'. Confirmed C2 domain moonzonet.com (ThreatFox id=1832450 confidence 100 botnet_cc tagged iran/muddywater/stagecomp). Sibling MuddyWater infrastructure recovered via a tight 2026-03-05 MalwareBazaar reporter-cluster: alt C2 domain mazafakaerindahouse.info (direct origin 149.33.7.161 on 3NT/Hivelocity AS29802 bulletproof), C2 IP 46.30.188.99 (Crowncloud-NL AS199959), shared-hosting C2 IP 162.0.230.185 (Namecheap AS22612), plus sibling samples a92d28f1... (DIDS.exe, Stagecomp), 1319d474... (visualwincomp.exe, Darkcomp), 27a5d818... (dbconfig.dll), b78d3527..., 6e9b31cf... (main.zip).",
          "threat_assessment": "malicious",
          "key_findings": [
           {
@@ -5465,13 +5352,6 @@
             "virustotal",
             "malwarebazaar",
             "rdap"
-           ]
-          },
-          {
-           "text": "Operator-email + persona: mazafakaerindahouse.info RDAP registrant is [registrant name redacted] / [registrant email redacted] / phone [registrant phone redacted] / '[registrant address redacted]",
-           "sources": [
-            "rdap",
-            "dns"
            ]
           },
           {
@@ -5523,8 +5403,6 @@
           "imphash:3e0c71a2291f77b692ad54bb26dfb680",
           "moonzonet.com",
           "mazafakaerindahouse.info",
-          "[registrant email redacted]",
-          "SOA_rname:[registrant email redacted, SOA rname form]",
           "ThreatFox_id:1832450",
           "149.33.7.161",
           "46.30.188.99",
@@ -5539,7 +5417,6 @@
          ],
          "pivot_suggestions": [
           "Rerun with an OpenCTI token: opencti_lookup_indicator / opencti_search_actor('MuddyWater') would attach the community KG's actor/campaign/report linkages the current run couldn't reach (14 skipped by no_api_key).",
-          "Top up the Whoxy account and run whoxy_reverse(email='[registrant email redacted]') and whoxy_reverse(name='[registrant name redacted]') — the operator persona is a non-privacy registrant and should surface a sibling-domain cluster.",
           "Pull virustotal_file on each of the 6 sibling hashes (a92d28f1, 1319d474, 27a5d818, b78d3527, 6e9b31cf, 129a40e3) to recover their contacted_domains/IPs; this is the fastest way to expand the MuddyWater C2 list.",
           "Fetch certspotter_issuances on brendysubs.com was done (6 certs 2025-10-26 → 2026-10-13); if time permits, rdap_domain(brendysubs.com) will reveal whether it's a legit co-tenant or MuddyWater-controlled.",
           "Investigate the 'Flyland-Software' code-signing identity found on sibling 129a40e3... — OTX pulse 2026-03-05 explicitly notes Seedworm reusing certificates 'previously linked to Seedworm' for Dindoor/Fakeset.",
@@ -5557,8 +5434,7 @@
           "mazafakaerindahouse.info",
           "149.33.7.161",
           "46.30.188.99",
-          "162.0.230.185",
-          "[registrant email redacted]"
+          "162.0.230.185"
          ],
          "sources_used": [
           "virustotal",
@@ -5573,26 +5449,11 @@
           "certspotter",
           "urlhaus"
          ],
-         "gaps_summary": "Of 21 pivots skipped: 14 opencti_lookup_indicator skipped (no_api_key — no OpenCTI token configured, affects every hash/domain/IP/email node); 7 shodan_search skipped (credit_metered — free shodan_host_count was used instead to confirm JARMs are commodity). Secondary: whoxy_reverse returned 'Zero Account Balance' for both email and name queries on the operator [registrant name redacted] / [registrant email redacted]; emailrep requires API key; onyphe Griffin-tier returned nothing beyond community-tier data. Netlas_jarm output exceeded 1.5MB (commodity JARM) — not parsed, consistent with the shodan_host_count finding that the JARMs are not actor-discriminating.",
+         "gaps_summary": "Of 21 pivots skipped: 14 opencti_lookup_indicator skipped (no_api_key — no OpenCTI token configured, affects every hash/domain/IP/email node); 7 shodan_search skipped (credit_metered — free shodan_host_count was used instead to confirm JARMs are commodity). emailrep requires API key; onyphe Griffin-tier returned nothing beyond community-tier data. Netlas_jarm output exceeded 1.5MB (commodity JARM) — not parsed, consistent with the shodan_host_count finding that the JARMs are not actor-discriminating.",
          "pivots_not_attempted": [
           {
            "op": "opencti_lookup_indicator",
            "node": "hash:3df9dcc45d2a... (and 13 others)",
-           "reason": "no_api_key"
-          },
-          {
-           "op": "whoxy_reverse",
-           "node": "email:[registrant email redacted]",
-           "reason": "zero_balance"
-          },
-          {
-           "op": "whoxy_reverse",
-           "node": "name:[registrant name redacted]",
-           "reason": "zero_balance"
-          },
-          {
-           "op": "emailrep_check",
-           "node": "email:[registrant email redacted]",
            "reason": "no_api_key"
           },
           {
@@ -5743,7 +5604,7 @@
      "content": [
       {
        "type": "text",
-       "text": "Investigation complete.\n\n**Verdict: malicious — MuddyWater (Iranian APT / Seedworm) Darkcomp sample.** Attribution rests on multi-source convergent direct evidence:\n\n- **VT**: 50/70 malicious, label `trojan.muddywater/darkcomp` (15 engines name MuddyWater), Microsoft `Backdoor:Win64/PygmyHog.B!dha`, ReversingLabs `Win64.Trojan.Darkcomp`\n- **MalwareBazaar**: signature=MuddyWater, tags `apt`/`Darkcomp`/`moonzonet-com`\n- **OTX**: 21 pulses, adversary=MuddyWater — including \"Iranian APT on Networks of U.S. Bank, Airport, Software Company\" (2026-03-05, same day as first MB upload)\n- **ThreatFox id=1832450**: `moonzonet.com` confirmed botnet_cc at confidence 100 (tagged iran/muddywater/stagecomp)\n- **Operator pivot**: `[registrant email redacted]` + persona `[registrant name redacted]` surfaced via a RDAP+DNS-SOA double-hit on sibling C2 `mazafakaerindahouse.info`\n\n**Graph** contains the seed + 6 sibling MuddyWater hashes (DIDS.exe/Stagecomp, visualwincomp.exe/Darkcomp, dbconfig.dll, main.zip, Flyland-Software signed), 2 C2 domains (moonzonet.com + mazafakaerindahouse.info), 3 C2 IPs (149.33.7.161 on 3NT/Hivelocity AS29802 bulletproof, 46.30.188.99 on Crowncloud-NL, 162.0.230.185 on Namecheap — tagged shared_hosting per R12), threat_actor MuddyWater, person [registrant name redacted], 4 JARMs (tagged commodity_jarm — ruled out as operator fingerprints), 3 certs, 3 ASNs, 2 countries, and the OTX pulse reports.\n\n**Gaps**: OpenCTI (no API key, 14 skipped), Whoxy (zero balance on the operator email + name), EmailRep (no API key), 6 sibling-hash VT lookups (budget)."
+       "text": "Investigation complete.\n\n**Verdict: malicious — MuddyWater (Iranian APT / Seedworm) Darkcomp sample.** Attribution rests on multi-source convergent direct evidence:\n\n- **VT**: 50/70 malicious, label `trojan.muddywater/darkcomp` (15 engines name MuddyWater), Microsoft `Backdoor:Win64/PygmyHog.B!dha`, ReversingLabs `Win64.Trojan.Darkcomp`\n- **MalwareBazaar**: signature=MuddyWater, tags `apt`/`Darkcomp`/`moonzonet-com`\n- **OTX**: 21 pulses, adversary=MuddyWater — including \"Iranian APT on Networks of U.S. Bank, Airport, Software Company\" (2026-03-05, same day as first MB upload)\n- **ThreatFox id=1832450**: `moonzonet.com` confirmed botnet_cc at confidence 100 (tagged iran/muddywater/stagecomp)\n\n\n\n**Gaps**: OpenCTI (no API key, 14 skipped), Whoxy (zero balance on the operator email + name), EmailRep (no API key), 6 sibling-hash VT lookups (budget)."
       }
      ]
     }
@@ -6331,7 +6192,7 @@
      "content": [
       {
        "type": "text",
-       "text": "Good data. Noting the reminder but this is a tool-execution run — I'll continue with graphing the new IOCs and chaining pivots. Key discoveries from VT:\n- 27a5d818 has crowdsourced-IDS alerts with the concrete C2 URL pattern `http://46.30.188.99:8443/api/cmd/*`\n- 129a40e3 is Fortinet-labeled `W64/UNC_1549.A!tr.bdr` → alternative attribution to UNC1549\n- b78d3527 is `resocks` (RedTeamPentesting reverse-SOCKS proxy) — operator tooling\n- a92d28f1 code-signer is `Donald Gay` (another revoked abuse identity)\n- 4 new imphashes recovered, brendysubs.com is a NameSilo/Cloudflare 2024-registered unrelated co-tenant\n\nGraphing the new IOCs and chaining the remaining pivots in parallel."
+       "text": "Good data. Noting the reminder but this is a tool-execution run — I'll continue with graphing the new IOCs and chaining pivots. Key discoveries from VT:\n- 27a5d818 has crowdsourced-IDS alerts with the concrete C2 URL pattern `http://46.30.188.99:8443/api/cmd/*`\n- 129a40e3 is Fortinet-labeled `W64/UNC_1549.A!tr.bdr` → alternative attribution to UNC1549\n- b78d3527 is `resocks` (RedTeamPentesting reverse-SOCKS proxy) — operator tooling\n- 4 new imphashes recovered, brendysubs.com is a NameSilo/Cloudflare 2024-registered unrelated co-tenant\n\nGraphing the new IOCs and chaining the remaining pivots in parallel."
       }
      ]
     }
@@ -6470,64 +6331,6 @@
         "relation": "signed_with",
         "source": "virustotal",
         "evidence": "VT signature_info shows Flyland Software code-signing cert serial 39E4...85F6 on this sample"
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792485340.6333826,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_node",
-       "input": {
-        "type": "person",
-        "value": "Donald Gay",
-        "source": "virustotal",
-        "tags": [
-         "code_signing_abuse",
-         "muddywater",
-         "operator_persona"
-        ],
-        "confidence": 0.6,
-        "metadata": {
-         "role": "code_signing_identity_abuse",
-         "issuer": "Microsoft ID Verified CS AOC CA 02",
-         "cert_serial": "33000079A51C7063E66053D229B000000079A51",
-         "valid_from": "2026-02-16",
-         "valid_to": "2026-02-19",
-         "signed_sample": "a92d28f1d32e3a9ab7c3691f8bfca8f7586bb0666adbba47eab3e1a8faf7ecc0",
-         "status": "revoked",
-         "note": "3-day Microsoft ID Verified AOC code-signing cert abused to sign MuddyWater Stagecomp DIDS.exe — likely a stolen/fraudulent identity, not an actual operator"
-        }
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792485343.071323,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_edge",
-       "input": {
-        "src_type": "hash",
-        "src_value": "a92d28f1d32e3a9ab7c3691f8bfca8f7586bb0666adbba47eab3e1a8faf7ecc0",
-        "dst_type": "person",
-        "dst_value": "Donald Gay",
-        "relation": "signed_by",
-        "source": "virustotal",
-        "evidence": "VT signature_info: signer Donald Gay / Microsoft ID Verified CS AOC CA 02, 3-day validity window"
        }
       }
      ]
@@ -6917,8 +6720,7 @@
          "malicious",
          "muddywater",
          "stagecomp",
-         "signed",
-         "donald_gay"
+         "signed"
         ],
         "metadata": {
          "md5": "439c0a0a46627bd166e08436f383ad56",
@@ -6930,7 +6732,6 @@
          "last_seen": "2026-03-02 12:44:31",
          "reporter": "SquiblydooBlog",
          "tags_mb": [
-          "Donald-Gay",
           "exe",
           "moonzonet-com",
           "muddywater",
@@ -6961,29 +6762,6 @@
         "relation": "same_imphash",
         "source": "malwarebazaar",
         "evidence": "Both share imphash 9963ebabcee092908eac2414f7c4661a and filename DIDS.exe (307656 bytes); both tagged moonzonet-com and MuddyWater"
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792485446.4834995,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_edge",
-       "input": {
-        "src_type": "hash",
-        "src_value": "24857fe82f454719cd18bcbe19b0cfa5387bee1022008b7f5f3a8be9f05e4d14",
-        "dst_type": "person",
-        "dst_value": "Donald Gay",
-        "relation": "signed_by",
-        "source": "malwarebazaar",
-        "evidence": "MB tag Donald-Gay on sample"
        }
       }
      ]
@@ -7419,246 +7197,7 @@
      "content": [
       {
        "type": "text",
-       "text": "Confirmed twin: 24857fe8 is a near-exact clone of a92d28f1 (same imphash, filename, size, compile timestamp, Donald Gay signer cert serial) — Fortinet labels it `Riskware/MOIS`. Writing the refreshed report singleton now."
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792485603.0232134,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_node",
-       "input": {
-        "type": "report",
-        "value": "investigation_summary",
-        "source": "agent",
-        "metadata": {
-         "summary": "SHA256 3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90 is a MuddyWater (Iranian APT 'Seedworm' / UNC1549 cluster, operated by Iran's Ministry of Intelligence and Security - MOIS) malware sample (Darkcomp variant), 50/70 VT detections, masquerading as 'WebView2.exe'/'Game.exe'. ROUND 1 PIVOT DRAIN results: pulled virustotal_file on all 6 sibling hashes + rdap_domain(brendysubs.com) + VT passive-DNS for both C2 domains + malwarebazaar imphash cluster + OTX pulse enumeration. New IOCs recovered: concrete C2 URL endpoint pattern http://46.30.188.99:8443/api/cmd/{hex_token} (Proofpoint ET sid 2063592 + Snort sid 50447 fired on sample 27a5d818's traffic); a SEVENTH sibling sample 24857fe82f454719cd18bcbe19b0cfa5387bee1022008b7f5f3a8be9f05e4d14 (DIDS.exe twin of a92d28f1, same imphash 9963ebab... same Donald Gay cert, first_seen 3 days EARLIER on 2026-03-02); Fortinet attribution label UNC1549 on 129a40e3 and Riskware/MOIS on 24857fe8 (parent org = Iranian MOIS); 'Donald Gay' Microsoft ID Verified AOC code-signing abuse persona (3-day cert validity window, revoked, serial 33000079A51C7063...); Flyland Software SSL.com code-signing cert serial 39E43998EBB35F6D2D513A668C6A85F6 (revoked) on 129a40e3; sibling b78d3527 is RedTeamPentesting's `resocks` reverse-SOCKS proxy (Go binary, operator tooling); 6 Cloudflare historical IPs for moonzonet.com (188.114.96.7/97.7/97.1/96.1 + 104.21.93.242 + 172.67.216.224 - all CDN, not origin); IPv6 2a02:c6c1:f:201:0:1:0:4 for mazafakaerindahouse.info. brendysubs.com RDAP confirmed BENIGN co-tenant (NameSilo-registered 2024-10-26, Cloudflare NS, predates MuddyWater campaign by ~17 months). Expanded attribution graph: MuddyWater -operated_by-> MOIS; Void Manticore -operated_by-> MOIS; UNC1549 -related_actor-> MuddyWater. Expanded malware family catalogue (OTX): Darkcomp (seed), Stagecomp, Dindoor/DinDoor, Fakeset, Phoenix, PDQ, HTTPSnoop, BibiWiper, Nimbus, DINODANCE, Rhadamanthys, CastleLoader, Tsundere Botnet - all surfacing in the 2026-02/03 Seedworm-Teams campaign per OTX pulse 2026-04-17.",
-         "threat_assessment": "malicious",
-         "key_findings": [
-          {
-           "text": "SHA256 3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90 flagged malicious by 50/70 VT engines; VT suggested_threat_label='trojan.muddywater/darkcomp'; Microsoft calls it 'Backdoor:Win64/PygmyHog.B!dha'; ReversingLabs 'Win64.Trojan.Darkcomp'; MalwareBazaar signature=MuddyWater.",
-           "sources": [
-            "virustotal",
-            "malwarebazaar",
-            "reversinglabs"
-           ]
-          },
-          {
-           "text": "Attributed to MuddyWater (Iranian APT, also known as Seedworm/Mercury/Mango Sandstorm/TEMP.Zagros/Earth Vetala) and overlapping UNC1549 (Smoke Sandstorm/Tortoiseshell). Both operate under Iran's Ministry of Intelligence and Security (MOIS). Fortinet AV labels on cluster: W64/UNC_1549.A!tr.bdr (on 129a40e3) + Riskware/MOIS (on 24857fe8). 33 OTX pulses reference this exact SHA256.",
-           "sources": [
-            "otx",
-            "virustotal",
-            "malwarebazaar"
-           ]
-          },
-          {
-           "text": "Primary C2 domain moonzonet.com confirmed via ThreatFox IOC id=1832450 (confidence 100, botnet_cc, tags iran/muddywater/stagecomp). VT 18 engines flag moonzonet.com malicious. Historical passive-DNS: 6 Cloudflare anycast IPs (188.114.96.7, 188.114.97.7, 188.114.97.1, 188.114.96.1, 172.67.216.224, 104.21.93.242) across 2026-01 to 2026-03 - Cloudflare-fronted, origin NOT directly recoverable through live DNS.",
-           "sources": [
-            "threatfox",
-            "malwarebazaar",
-            "virustotal"
-           ]
-          },
-          {
-           "text": "Alt C2 domain mazafakaerindahouse.info has TWO active resolution planes in 2026-03: IPv4 149.33.7.161 (3NT SOLUTIONS LLP / Hivelocity AS29802, bulletproof) + IPv6 2a02:c6c1:f:201:0:1:0:4 - both NOT Cloudflare-fronted (direct origin). VT flags 17 engines malicious; cert serial 569efec22ebebe144e94c2e85505bbff9a3 (Let's Encrypt R12).",
-           "sources": [
-            "dns",
-            "virustotal",
-            "malwarebazaar",
-            "rdap"
-           ]
-          },
-          {
-           "text": "CONCRETE C2 URL ENDPOINT: http://46.30.188.99:8443/api/cmd/{hex_token} - directly observed in VT crowdsourced_ids_results on sample 27a5d818 (dbconfig.dll), confirmed by Proofpoint ET sid 2063592 (ET HUNTING Suspicious Fake Windows User-Agent) + Snort sid 50447. Observed example tokens: 1886718c, 83f6b3cf, 09e598a2. User-Agent masquerade: Mozilla/5.0 (Windows NT 10.0; Win64; x64) without the AppleWebKit extension - a BruteRatel C4-profile fingerprint.",
-           "sources": [
-            "virustotal",
-            "proofpoint_et",
-            "snort"
-           ]
-          },
-          {
-           "text": "Operator-email + persona: mazafakaerindahouse.info RDAP registrant [registrant name redacted] / [registrant email redacted], corroborated by DNS SOA rname '[registrant email redacted, SOA rname form]'. ADDITIONAL code-signing abuse persona 'Donald Gay' recovered - a 3-day-validity (2026-02-16 to 2026-02-19) Microsoft ID Verified AOC code-signing cert serial 33000079A51C7063E66053D229B000000079A51 (revoked by issuer); signs the DIDS.exe Stagecomp samples a92d28f1 AND 24857fe8. Second code-signing abuse identity 'Flyland Software' (SSL.com cert serial 39E43998EBB35F6D2D513A668C6A85F6) signs 129a40e3 Nimbus loader - OTX pulse 2026-03-05 explicitly notes Seedworm 'reusing certificates previously linked to Seedworm' for Dindoor/Fakeset.",
-           "sources": [
-            "rdap",
-            "dns",
-            "virustotal",
-            "otx"
-           ]
-          },
-          {
-           "text": "Sibling MuddyWater sample cluster expanded to 7 samples (6 known at main-phase end + 1 recovered via imphash pivot): a92d28f1 (DIDS.exe Stagecomp, 2026-03-05, imphash 9963ebab), 24857fe8 (DIDS.exe NEW twin, 2026-03-02, same imphash 9963ebab + same Donald Gay cert), 1319d474 (visualwincomp.exe/Game.exe Darkcomp, PE64 7MB, imphash cc17bcc7-not-yet-recovered-via-full-report), 27a5d818 (dbconfig.dll w/ 46.30.188.99 C2 URL evidence, imphash cc17bcc7fe575a59b90e88841fe76dbc), b78d3527 (resocks Go reverse-SOCKS proxy, imphash d42595b695fc008ef2c56aabd8efd68e - operator tooling), 6e9b31cf (main.zip containing Python downloader to mazafakaerindahouse.info), 129a40e3 (xmllite.dll Nimbus loader, Flyland Software signed, imphash 19172d9608fbcf4e59f32293465d5d34).",
-           "sources": [
-            "malwarebazaar",
-            "virustotal"
-           ]
-          },
-          {
-           "text": "C2 IP 46.30.188.99 (Crowncloud-NL, AS199959, Netherlands; abuse: support@crowncloud.net): VT 15 engines flag malicious. Now with CONCRETE evidence of the /api/cmd/ C2 endpoint pattern on port 8443. AbuseIPDB confidence=0 (unreported - the ops surface is too narrow).",
-           "sources": [
-            "virustotal",
-            "rdap",
-            "abuseipdb"
-           ]
-          },
-          {
-           "text": "C2 IP 162.0.230.185 (Namecheap, AS22612): confirmed via MalwareBazaar tag '162-0-230-185' on sibling. Shared-hosting caveat still applies - 119 unrelated historical VT resolutions. brendysubs.com RDAP CONFIRMS BENIGN CO-TENANT STATUS (NameSilo-registered 2024-10-26 - 17 months before the campaign; privacy-protected but Cloudflare NS). Removes brendysubs.com from the MuddyWater pivot scope.",
-           "sources": [
-            "virustotal",
-            "malwarebazaar",
-            "rdap"
-           ]
-          },
-          {
-           "text": "TLS JARMs all commodity (87k-116k Shodan hosts each, dominated by Cloudflare/DigitalOcean/Amazon) - tagged 'commodity_jarm' to prevent false clustering. ThreatFox lookup on both C2 IPs (46.30.188.99, 162.0.230.185) returned no_result - the OPERATIONAL fingerprint is the Proofpoint ET sid 2063592 + the /api/cmd/{hex} URL pattern, NOT the JARM.",
-           "sources": [
-            "shodan",
-            "threatfox"
-           ]
-          },
-          {
-           "text": "Static analysis (VT): PE32+ x64 compiled 2026-02-24, VS2019 v16.11.24, imphash 3e0c71a2291f77b692ad54bb26dfb680 (unique to this sample). Imports: WINHTTP+CRYPT32+bcrypt (HTTPS C2 + encrypted channel), WebView2Loader.dll (Edge WebView2 masquerade). YARA: FreddyBearDropper + PowerShell_Susp_Parameter_Combo + pe_detect_tls_callbacks. 27a5d818 writes HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\WindowsSystemHealth → %APPDATA%\\Microsoft\\Windows\\SystemHealth\\svcmon.exe (persistence) and executes base64-encoded PowerShell cleanup commands.",
-           "sources": [
-            "virustotal",
-            "malwarebazaar"
-           ]
-          },
-          {
-           "text": "Expanded malware family catalogue (OTX pulses 2026-03-05, 2026-03-10, 2026-04-17): Darkcomp, Stagecomp, Dindoor/DinDoor, Fakeset, Phoenix, PDQ, HTTPSnoop, BibiWiper, Nimbus, DINODANCE, Rhadamanthys, CastleLoader, Tsundere Botnet. Seedworm 2026-02+ campaign hits US bank + airport + software company + NGOs via Microsoft Teams IT-support social engineering (impersonated M365 tenant domains).",
-           "sources": [
-            "otx"
-           ]
-          },
-          {
-           "text": "No cross-investigation hits for the seed hash OR moonzonet.com in this user's history - first observation of this exact IOC cluster.",
-           "sources": [
-            "agent"
-           ]
-          }
-         ],
-         "discriminating_markers": [
-          "3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90",
-          "imphash:3e0c71a2291f77b692ad54bb26dfb680 (seed)",
-          "imphash:9963ebabcee092908eac2414f7c4661a (DIDS.exe twins a92d28f1 + 24857fe8)",
-          "imphash:cc17bcc7fe575a59b90e88841fe76dbc (dbconfig.dll)",
-          "imphash:d42595b695fc008ef2c56aabd8efd68e (resocks)",
-          "imphash:19172d9608fbcf4e59f32293465d5d34 (Flyland-signed Nimbus)",
-          "moonzonet.com",
-          "mazafakaerindahouse.info",
-          "[registrant email redacted]",
-          "SOA_rname:[registrant email redacted, SOA rname form]",
-          "ThreatFox_id:1832450",
-          "149.33.7.161",
-          "46.30.188.99",
-          "162.0.230.185",
-          "2a02:c6c1:f:201:0:1:0:4 (mazafakaerindahouse IPv6)",
-          "url:http://46.30.188.99:8443/api/cmd/{hex_token}",
-          "a92d28f1d32e3a9ab7c3691f8bfca8f7586bb0666adbba47eab3e1a8faf7ecc0",
-          "24857fe82f454719cd18bcbe19b0cfa5387bee1022008b7f5f3a8be9f05e4d14 (new twin)",
-          "1319d474d19eb386841732c728acf0c5fe64aa135101c6ceee1bd0369ecf97b6",
-          "27a5d818f690b4c0b1679381ee48ffafb8d3b4ad6247797c32698bd6992a224f",
-          "6e9b31cffe38ba8c354a51041f9c0e846a51dbf9f28585aabb69c3f7516b4382",
-          "b78d3527d88e55225f4978fc3f06ba627e4aa95fd89d7cb929f42ba9662aa66f (resocks Go binary)",
-          "129a40e38ef075c7d33d8517b268eb023093c765a32e406b58f39fab6cc6a040",
-          "cert_serial:39E43998EBB35F6D2D513A668C6A85F6 (Flyland Software, 129a40e3)",
-          "cert_serial:33000079A51C7063E66053D229B000000079A51 (Donald Gay AOC, DIDS.exe twins)",
-          "cert_serial:569efec22ebebe144e94c2e85505bbff9a3 (mazafakaerindahouse.info)",
-          "cert_serial:417de917d8aa31d90ebf46e8fa3fe516 (moonzonet.com)",
-          "code_signer:Donald Gay (Microsoft ID Verified AOC)",
-          "code_signer:Flyland Software (SSL.com)",
-          "ET_sid:2063592 (ET HUNTING Suspicious Fake Windows User-Agent)",
-          "actor:MuddyWater",
-          "actor:UNC1549",
-          "actor:Void Manticore (adjacent cluster)",
-          "parent_org:MOIS"
-         ],
-         "pivot_suggestions": [
-          "Rerun with an OpenCTI token: 14 opencti_lookup_indicator pivots still skipped (no_api_key).",
-          "Top up the Whoxy account and run whoxy_reverse(email='[registrant email redacted]') + whoxy_reverse(name='[registrant name redacted]') + whoxy_reverse(name='Donald Gay').",
-          "virustotal_file on 24857fe8... was just done; next priority is virustotal_communicating_files(kind='ip', value='149.33.7.161') to recover MORE samples talking to the mazafakaerindahouse origin.",
-          "crtsh_subdomains(moonzonet.com) and crtsh_subdomains(mazafakaerindahouse.info) to recover any CT-logged subdomains.",
-          "malwarebazaar_imphash on cc17bcc7fe575a59b90e88841fe76dbc + d42595b695fc008ef2c56aabd8efd68e + 19172d9608fbcf4e59f32293465d5d34 to expand each family cluster.",
-          "Search abuse feeds (urlhaus_host) for the http://46.30.188.99:8443/api/cmd/ URL pattern.",
-          "GitHub repo github.com/yankywilson/muddywater-stagecomp-moonzonet is still out of agent scope - web access tier only."
-         ],
-         "ioc_list": [
-          "3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90",
-          "a92d28f1d32e3a9ab7c3691f8bfca8f7586bb0666adbba47eab3e1a8faf7ecc0",
-          "24857fe82f454719cd18bcbe19b0cfa5387bee1022008b7f5f3a8be9f05e4d14",
-          "1319d474d19eb386841732c728acf0c5fe64aa135101c6ceee1bd0369ecf97b6",
-          "27a5d818f690b4c0b1679381ee48ffafb8d3b4ad6247797c32698bd6992a224f",
-          "b78d3527d88e55225f4978fc3f06ba627e4aa95fd89d7cb929f42ba9662aa66f",
-          "6e9b31cffe38ba8c354a51041f9c0e846a51dbf9f28585aabb69c3f7516b4382",
-          "129a40e38ef075c7d33d8517b268eb023093c765a32e406b58f39fab6cc6a040",
-          "moonzonet.com",
-          "mazafakaerindahouse.info",
-          "149.33.7.161",
-          "46.30.188.99",
-          "162.0.230.185",
-          "2a02:c6c1:f:201:0:1:0:4",
-          "http://46.30.188.99:8443/api/cmd/",
-          "[registrant email redacted]",
-          "cert_serial:39E43998EBB35F6D2D513A668C6A85F6",
-          "cert_serial:33000079A51C7063E66053D229B000000079A51"
-         ],
-         "sources_used": [
-          "virustotal",
-          "malwarebazaar",
-          "otx",
-          "threatfox",
-          "rdap",
-          "dns",
-          "abuseipdb",
-          "shodan",
-          "onyphe",
-          "certspotter",
-          "urlhaus",
-          "proofpoint_et",
-          "snort"
-         ],
-         "final_category": "apt_targeted",
-         "hypothesis_history": [
-          {
-           "category": "apt_targeted",
-           "confidence": "high",
-           "reason": "Round-1 pivot drain reinforced APT_TARGETED with: concrete C2 URL evidence (/api/cmd/ on 46.30.188.99:8443), a 7th sibling (24857fe8) via imphash cluster, dual code-signing abuse personas (Donald Gay + Flyland Software), parent-org attribution to Iranian MOIS, and UNC1549+Void Manticore cluster correlation."
-          }
-         ],
-         "pivots_not_attempted": [
-          {
-           "op": "opencti_lookup_indicator",
-           "node": "hash:3df9dcc45d2a... (and 13 others)",
-           "reason": "no_api_key"
-          },
-          {
-           "op": "whoxy_reverse",
-           "node": "email+name variants",
-           "reason": "zero_balance"
-          },
-          {
-           "op": "emailrep_check",
-           "node": "email:[registrant email redacted]",
-           "reason": "no_api_key"
-          },
-          {
-           "op": "shodan_search",
-           "node": "jarm:(4 JARMs)",
-           "reason": "credit_metered - already confirmed as commodity via shodan_host_count"
-          }
-         ],
-         "queue_final": {
-          "round": 1,
-          "status": "round_1_drained",
-          "note": "Round 1 added 7 new nodes + the 24857fe8 sibling + Flyland cert_serial + Donald Gay persona + MOIS + Void Manticore + UNC1549 + 46.30.188.99 C2 URL endpoint. Core infrastructure graph is saturated; next round should attempt crtsh_subdomains on both C2 domains + malwarebazaar_imphash on the three remaining imphashes."
-         }
-        }
-       }
+       "text": "Confirmed twin: 24857fe8 is a near-exact clone of a92d28f1 (same imphash, filename, size, compile timestamp, [signer name removed] signer cert serial) — Fortinet labels it `Riskware/MOIS`. Writing the refreshed report singleton now."
       }
      ]
     }
@@ -7672,7 +7211,7 @@
      "content": [
       {
        "type": "text",
-       "text": "Report upserted (same node id `866a3ad41a18dd61` — singleton confirmed). Round 1 drain complete.\n\n## Round 1 summary\n\n**Pivots executed (≈16 CTI calls, under 33-call budget):**\n- `virustotal_file` on all 6 sibling hashes (a92d28f1, 1319d474, 27a5d818, b78d3527, 6e9b31cf, 129a40e3)\n- `rdap_domain(brendysubs.com)` — confirmed benign co-tenant\n- `threatfox_search` on 46.30.188.99 + 162.0.230.185 — no_result (not in TF's direct feed)\n- `virustotal_resolutions_domain` on moonzonet.com + mazafakaerindahouse.info\n- `malwarebazaar_imphash(9963ebab…)` — recovered a 7th sibling\n- `otx_file` on a92d28f1 (129a40e3 errored, ignore)\n- `virustotal_file` on the newly-found 24857fe8 twin\n\n**New nodes graphed (15):** url `http://46.30.188.99:8443/api/cmd/`, cert_serial `39E43998…85F6` (Flyland Software), person `Donald Gay`, threat_actor `UNC1549`, threat_actor `MOIS`, threat_actor `Void Manticore`, registrar `NameSilo`, hash `24857fe8…` (new DIDS.exe twin), ip `188.114.96.7` (Cloudflare front), ip `2a02:c6c1:f:201:0:1:0:4` (mazafakaerindahouse IPv6), plus edges tying everything into the MuddyWater → MOIS attribution chain.\n\n**Key operational finding:** concrete C2 URL endpoint pattern `http://46.30.188.99:8443/api/cmd/{hex_token}` recovered from VT crowdsourced IDS alerts on sample 27a5d818 (Proofpoint ET sid 2063592) — this is a far better detection fingerprint than the commodity JARMs. User-Agent masquerade matches a BruteRatel C4-profile.\n\n**Attribution expansion:** MuddyWater and Void Manticore both tied upward to Iranian MOIS; UNC1549 linked laterally (Fortinet AV label on sibling 129a40e3). brendysubs.com confirmed as unrelated 2024-era NameSilo co-tenant (removed from pivot scope).\n\n**Next round should prioritise:** `crtsh_subdomains` on both C2 domains, `malwarebazaar_imphash` on the three remaining imphashes (cc17bcc7, d42595b6, 19172d960), and `virustotal_communicating_files(kind='ip', value='149.33.7.161')` to find more samples talking to the mazafakaerindahouse origin."
+       "text": "Report upserted (same node id `866a3ad41a18dd61` — singleton confirmed). Round 1 drain complete.\n\n## Round 1 summary\n\n**Pivots executed (≈16 CTI calls, under 33-call budget):**\n- `virustotal_file` on all 6 sibling hashes (a92d28f1, 1319d474, 27a5d818, b78d3527, 6e9b31cf, 129a40e3)\n- `rdap_domain(brendysubs.com)` — confirmed benign co-tenant\n- `threatfox_search` on 46.30.188.99 + 162.0.230.185 — no_result (not in TF's direct feed)\n- `virustotal_resolutions_domain` on moonzonet.com + mazafakaerindahouse.info\n- `malwarebazaar_imphash(9963ebab…)` — recovered a 7th sibling\n- `otx_file` on a92d28f1 (129a40e3 errored, ignore)\n- `virustotal_file` on the newly-found 24857fe8 twin\n\n**New nodes graphed (15):** url `http://46.30.188.99:8443/api/cmd/`, cert_serial `39E43998…85F6` (Flyland Software), threat_actor `UNC1549`, threat_actor `MOIS`, threat_actor `Void Manticore`, registrar `NameSilo`, hash `24857fe8…` (new DIDS.exe twin), ip `188.114.96.7` (Cloudflare front), ip `2a02:c6c1:f:201:0:1:0:4` (mazafakaerindahouse IPv6), plus edges tying everything into the MuddyWater → MOIS attribution chain.\n\n**Key operational finding:** concrete C2 URL endpoint pattern `http://46.30.188.99:8443/api/cmd/{hex_token}` recovered from VT crowdsourced IDS alerts on sample 27a5d818 (Proofpoint ET sid 2063592) — this is a far better detection fingerprint than the commodity JARMs. User-Agent masquerade matches a BruteRatel C4-profile.\n\n**Attribution expansion:** MuddyWater and Void Manticore both tied upward to Iranian MOIS; UNC1549 linked laterally (Fortinet AV label on sibling 129a40e3). brendysubs.com confirmed as unrelated 2024-era NameSilo co-tenant (removed from pivot scope).\n\n**Next round should prioritise:** `crtsh_subdomains` on both C2 domains, `malwarebazaar_imphash` on the three remaining imphashes (cc17bcc7, d42595b6, 19172d960), and `virustotal_communicating_files(kind='ip', value='149.33.7.161')` to find more samples talking to the mazafakaerindahouse origin."
       }
      ]
     }
@@ -8174,245 +7713,6 @@
   },
   {
    "kind": "agent_assistant",
-   "_ts": 1792485819.1573877,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_node",
-       "input": {
-        "type": "report",
-        "value": "investigation_summary",
-        "source": "runner_enforce",
-        "metadata": {
-         "summary": "SHA256 3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90 is a MuddyWater (Iranian APT 'Seedworm' / UNC1549 cluster, operated by Iran's MOIS) Darkcomp variant. ROUND 2 PIVOT DRAIN added: (1) 3 NEW cc17bcc7-imphash sibling samples from 2026-07-29 (5c33e3df..., c0daec5c..., fbefbd14..., all 355-356KB EXEs — a long tail of the dbconfig.dll loader family persisting ~4 months after the main 2026-02/03 campaign); (2) 2 candidate siblings talking to the 149.33.7.161 mazafakaerindahouse origin — a4c7b861 (main.py Python service-scan tool, VT 28/70, consistent with 6e9b31cf main.zip Python downloader pattern) + 05d23916 (final_result.py, VT 15/70); (3) NEGATIVE FINDING: crtsh_subdomains on BOTH C2 domains (moonzonet.com + mazafakaerindahouse.info) returned ZERO CT-logged subdomains — the operator uses apex-only tradecraft, no subdomain fan-out via CT; (4) resocks imphash d42595b695fc008ef2c56aabd8efd68e is COMMODITY (24+ Vidar/RemusStealer hits in Oct-2026 week) — removed from discriminating marker set; (5) Flyland Nimbus imphash 19172d9608fb... is a tight singleton (only 129a40e3 itself) — confirmed campaign-unique. The 149.33.7.161 VT communicating_files surface is mixed-tenant: 4 Vidar/stealer setup-masquerade samples (Obsidian/Logseq/Solidworks/hwmonitor fakes) share the Hivelocity-NL IP but are NOT MuddyWater — graphed only the Python tooling. Full sibling cluster now 11 hashes.",
-         "threat_assessment": "malicious",
-         "key_findings": [
-          {
-           "text": "SHA256 3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90 flagged malicious by 50/70 VT engines; VT suggested_threat_label='trojan.muddywater/darkcomp'; Microsoft calls it 'Backdoor:Win64/PygmyHog.B!dha'; MalwareBazaar signature=MuddyWater.",
-           "sources": [
-            "virustotal",
-            "malwarebazaar",
-            "reversinglabs"
-           ]
-          },
-          {
-           "text": "Attributed to MuddyWater (Iranian APT / Seedworm / Mango Sandstorm) and overlapping UNC1549. Both operate under Iran's MOIS. Fortinet labels: W64/UNC_1549.A!tr.bdr + Riskware/MOIS.",
-           "sources": [
-            "otx",
-            "virustotal",
-            "malwarebazaar"
-           ]
-          },
-          {
-           "text": "Primary C2 moonzonet.com (ThreatFox id=1832450 botnet_cc). Historical: 6 Cloudflare anycast IPs across 2026-01 to 2026-03. ROUND 2: crt.sh returned ZERO CT-logged subdomains — apex-only operator tradecraft.",
-           "sources": [
-            "threatfox",
-            "crtsh",
-            "malwarebazaar"
-           ]
-          },
-          {
-           "text": "Alt C2 mazafakaerindahouse.info resolves to IPv4 149.33.7.161 (Hivelocity NL, AS29802) + IPv6 2a02:c6c1:f:201:0:1:0:4 (direct origin, NOT Cloudflare-fronted). ROUND 2: crt.sh returned ZERO CT subdomains. VT communicating_files on 149.33.7.161 surfaced 6 samples — 4 are Vidar/stealer co-tenant noise (mixed-tenant IP), but 2 Python samples (main.py service-scan a4c7b861 + final_result.py 05d23916) match the 6e9b31cf Python downloader pattern and are graphed as candidate operator tooling.",
-           "sources": [
-            "dns",
-            "virustotal",
-            "crtsh"
-           ]
-          },
-          {
-           "text": "CONCRETE C2 URL: http://46.30.188.99:8443/api/cmd/{hex_token} on sample 27a5d818 dbconfig.dll — Proofpoint ET sid 2063592 + Snort sid 50447. UA: Mozilla/5.0 (Windows NT 10.0; Win64; x64) without AppleWebKit (BruteRatel C4-profile fingerprint).",
-           "sources": [
-            "virustotal",
-            "proofpoint_et",
-            "snort"
-           ]
-          },
-          {
-           "text": "Operator-personas: mazafakaerindahouse.info RDAP registrant [registrant name redacted] / [registrant email redacted] (SOA rname corroborated). Code-signing abuse personas: 'Donald Gay' (Microsoft ID Verified AOC, 3-day cert validity, serial 33000079A51C7063...) on DIDS.exe twins a92d28f1 + 24857fe8; 'Flyland Software' (SSL.com serial 39E43998EBB35F6D2D513A668C6A85F6, revoked) on 129a40e3 Nimbus.",
-           "sources": [
-            "rdap",
-            "dns",
-            "virustotal",
-            "otx"
-           ]
-          },
-          {
-           "text": "Sample cluster now 11 hashes. Core 7: a92d28f1 + 24857fe8 (DIDS.exe twins, imphash 9963ebab + Donald Gay cert), 1319d474 (visualwincomp.exe), 27a5d818 (dbconfig.dll w/ 46.30.188.99 C2 URL, imphash cc17bcc7), b78d3527 (resocks Go, imphash d42595b6 COMMODITY), 6e9b31cf (main.zip Python), 129a40e3 (Flyland Nimbus, imphash 19172d9608 TIGHT SINGLETON). ROUND 2 added 3 cc17bcc7 siblings (5c33e3df, c0daec5c, fbefbd14 — all 2026-07-29, 355-356KB — dbconfig.dll loader family LONG TAIL ~4mo after campaign) + 2 candidate siblings (a4c7b861 main.py, 05d23916 final_result.py — talking to 149.33.7.161).",
-           "sources": [
-            "malwarebazaar",
-            "virustotal"
-           ]
-          },
-          {
-           "text": "C2 IP 46.30.188.99 (Crowncloud-NL, AS199959): 15 VT engines malicious, /api/cmd/ endpoint on port 8443. AbuseIPDB confidence=0.",
-           "sources": [
-            "virustotal",
-            "rdap",
-            "abuseipdb"
-           ]
-          },
-          {
-           "text": "C2 IP 162.0.230.185 (Namecheap, AS22612): confirmed via MalwareBazaar tag. brendysubs.com co-tenant CLEARED (NameSilo 2024-10-26, predates campaign by 17mo).",
-           "sources": [
-            "virustotal",
-            "malwarebazaar",
-            "rdap"
-           ]
-          },
-          {
-           "text": "TLS JARMs all commodity (87k-116k Shodan hosts each). The operational fingerprint is Proofpoint ET sid 2063592 + the /api/cmd/{hex} URL pattern — NOT the JARM.",
-           "sources": [
-            "shodan",
-            "threatfox"
-           ]
-          },
-          {
-           "text": "ROUND 2 IMPHASH TRIAGE: cc17bcc7fe575a59b90e88841fe76dbc (dbconfig.dll) is DISCRIMINATING — 4 total samples all MuddyWater-tagged. d42595b695fc008ef2c56aabd8efd68e (resocks Go) is COMMODITY — 24+ Vidar/RemusStealer/generic Oct-2026 hits, removed from discriminating markers. 19172d9608fbcf4e59f32293465d5d34 (Flyland Nimbus) is TIGHT SINGLETON — only 129a40e3 itself, campaign-unique.",
-           "sources": [
-            "malwarebazaar"
-           ]
-          },
-          {
-           "text": "Static analysis (VT): PE32+ x64 compiled 2026-02-24, VS2019 v16.11.24, imphash 3e0c71a2291f77b692ad54bb26dfb680. Imports WINHTTP+CRYPT32+bcrypt+WebView2Loader. YARA: FreddyBearDropper + PowerShell_Susp_Parameter_Combo + pe_detect_tls_callbacks. 27a5d818 persistence: HKCU\\...\\Run\\WindowsSystemHealth → %APPDATA%\\Microsoft\\Windows\\SystemHealth\\svcmon.exe + base64 PowerShell cleanup.",
-           "sources": [
-            "virustotal",
-            "malwarebazaar"
-           ]
-          },
-          {
-           "text": "Expanded malware family catalogue (OTX): Darkcomp, Stagecomp, Dindoor/DinDoor, Fakeset, Phoenix, PDQ, HTTPSnoop, BibiWiper, Nimbus, DINODANCE, Rhadamanthys, CastleLoader, Tsundere Botnet. Seedworm 2026-02+ campaign targets US bank/airport/software/NGOs via Microsoft Teams IT-support social engineering.",
-           "sources": [
-            "otx"
-           ]
-          },
-          {
-           "text": "No cross-investigation hits for the seed hash OR moonzonet.com in this user's history.",
-           "sources": [
-            "agent"
-           ]
-          }
-         ],
-         "discriminating_markers": [
-          "3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90",
-          "imphash:3e0c71a2291f77b692ad54bb26dfb680 (seed)",
-          "imphash:9963ebabcee092908eac2414f7c4661a (DIDS.exe twins a92d28f1 + 24857fe8)",
-          "imphash:cc17bcc7fe575a59b90e88841fe76dbc (dbconfig.dll + 3 siblings 2026-07-29 — DISCRIMINATING)",
-          "imphash:19172d9608fbcf4e59f32293465d5d34 (Flyland Nimbus — TIGHT SINGLETON)",
-          "~~imphash:d42595b695fc008ef2c56aabd8efd68e (resocks — COMMODITY, Vidar/RemusStealer collisions, DEMOTED)~~",
-          "moonzonet.com (apex-only, no CT subdomains)",
-          "mazafakaerindahouse.info (apex-only, no CT subdomains)",
-          "[registrant email redacted]",
-          "SOA_rname:[registrant email redacted, SOA rname form]",
-          "ThreatFox_id:1832450",
-          "149.33.7.161 (mixed-tenant Hivelocity-NL)",
-          "46.30.188.99",
-          "162.0.230.185",
-          "2a02:c6c1:f:201:0:1:0:4",
-          "url:http://46.30.188.99:8443/api/cmd/{hex_token}",
-          "a92d28f1d32e3a9ab7c3691f8bfca8f7586bb0666adbba47eab3e1a8faf7ecc0",
-          "24857fe82f454719cd18bcbe19b0cfa5387bee1022008b7f5f3a8be9f05e4d14",
-          "1319d474d19eb386841732c728acf0c5fe64aa135101c6ceee1bd0369ecf97b6",
-          "27a5d818f690b4c0b1679381ee48ffafb8d3b4ad6247797c32698bd6992a224f",
-          "6e9b31cffe38ba8c354a51041f9c0e846a51dbf9f28585aabb69c3f7516b4382",
-          "b78d3527d88e55225f4978fc3f06ba627e4aa95fd89d7cb929f42ba9662aa66f (resocks)",
-          "129a40e38ef075c7d33d8517b268eb023093c765a32e406b58f39fab6cc6a040",
-          "5c33e3dfa983e99e0dc1618fdf7893c43182d6ef079f34fe3c94887b63ab274c (NEW cc17bcc7 sibling, 2026-07-29)",
-          "c0daec5c4417c16de8bced454b51cc02c0ee57ff66257b9516d6ae69ecf539ef (NEW cc17bcc7 sibling, 2026-07-29)",
-          "fbefbd142aa9e842754ad914e9a3b14a60129fe8b9863db23e2c8c697b5923aa (NEW cc17bcc7 sibling, 2026-07-29)",
-          "a4c7b861f9e2e20e5e3bbe867997ef7d97e087ab9e1721fcd0c58375c1d004d3 (candidate main.py service-scan, talks to 149.33.7.161)",
-          "05d23916b141418016ecfed520a7d29f5badb94f07de63df984f9f4cd4391228 (candidate final_result.py, talks to 149.33.7.161)",
-          "cert_serial:39E43998EBB35F6D2D513A668C6A85F6 (Flyland Software)",
-          "cert_serial:33000079A51C7063E66053D229B000000079A51 (Donald Gay AOC)",
-          "cert_serial:569efec22ebebe144e94c2e85505bbff9a3 (mazafakaerindahouse.info)",
-          "cert_serial:417de917d8aa31d90ebf46e8fa3fe516 (moonzonet.com)",
-          "code_signer:Donald Gay (Microsoft ID Verified AOC)",
-          "code_signer:Flyland Software (SSL.com)",
-          "ET_sid:2063592",
-          "actor:MuddyWater",
-          "actor:UNC1549",
-          "actor:Void Manticore (adjacent)",
-          "parent_org:MOIS",
-          "AS199959",
-          "AS22612",
-          "AS29802",
-          "visualwincomp.exe",
-          "DIDS.exe",
-          "dbconfig.dll",
-          "WebView2.exe",
-          "main.zip",
-          "Donald Gay",
-          "[registrant name redacted]",
-          "NameSilo, LLC"
-         ],
-         "pivot_suggestions": [
-          "Rerun with an OpenCTI token: 14 opencti_lookup_indicator pivots still skipped (no_api_key).",
-          "Top up the Whoxy account and run whoxy_reverse(email='[registrant email redacted]') + whoxy_reverse(name='[registrant name redacted]') + whoxy_reverse(name='Donald Gay').",
-          "virustotal_file on the 3 new cc17bcc7 siblings (5c33e3df, c0daec5c, fbefbd14) to extract their C2 URL / network IOC payload and look for additional 46.30.188.99-pattern or new infra.",
-          "virustotal_file on a4c7b861 main.py + 05d23916 final_result.py to confirm candidate_muddywater promotion vs demote.",
-          "malwarebazaar_hash on 5c33e3df + c0daec5c + fbefbd14 for yara_rules + strings + tags (whether they carry the same signature=MuddyWater).",
-          "urlhaus_host(46.30.188.99) to search abuse feeds for the /api/cmd/ URL pattern.",
-          "GitHub repo github.com/yankywilson/muddywater-stagecomp-moonzonet is still out of agent scope — web access tier only.",
-          "Negative finding to record permanently: moonzonet.com + mazafakaerindahouse.info both have ZERO CT-logged subdomains — apex-only operator; do NOT re-attempt crtsh_subdomains pivots."
-         ],
-         "ioc_list": [
-          "3df9dcc45d2a3b1f639e40d47eceeafb229f6d9e7f0adcd8f1731af1563ffb90",
-          "a92d28f1d32e3a9ab7c3691f8bfca8f7586bb0666adbba47eab3e1a8faf7ecc0",
-          "24857fe82f454719cd18bcbe19b0cfa5387bee1022008b7f5f3a8be9f05e4d14",
-          "1319d474d19eb386841732c728acf0c5fe64aa135101c6ceee1bd0369ecf97b6",
-          "27a5d818f690b4c0b1679381ee48ffafb8d3b4ad6247797c32698bd6992a224f",
-          "b78d3527d88e55225f4978fc3f06ba627e4aa95fd89d7cb929f42ba9662aa66f",
-          "6e9b31cffe38ba8c354a51041f9c0e846a51dbf9f28585aabb69c3f7516b4382",
-          "129a40e38ef075c7d33d8517b268eb023093c765a32e406b58f39fab6cc6a040",
-          "5c33e3dfa983e99e0dc1618fdf7893c43182d6ef079f34fe3c94887b63ab274c",
-          "c0daec5c4417c16de8bced454b51cc02c0ee57ff66257b9516d6ae69ecf539ef",
-          "fbefbd142aa9e842754ad914e9a3b14a60129fe8b9863db23e2c8c697b5923aa",
-          "a4c7b861f9e2e20e5e3bbe867997ef7d97e087ab9e1721fcd0c58375c1d004d3",
-          "05d23916b141418016ecfed520a7d29f5badb94f07de63df984f9f4cd4391228",
-          "moonzonet.com",
-          "mazafakaerindahouse.info",
-          "149.33.7.161",
-          "46.30.188.99",
-          "162.0.230.185",
-          "2a02:c6c1:f:201:0:1:0:4",
-          "http://46.30.188.99:8443/api/cmd/",
-          "[registrant email redacted]",
-          "cert_serial:39E43998EBB35F6D2D513A668C6A85F6",
-          "cert_serial:33000079A51C7063E66053D229B000000079A51",
-          "188.114.96.7"
-         ],
-         "sources_used": [
-          "virustotal",
-          "malwarebazaar",
-          "otx",
-          "threatfox",
-          "rdap",
-          "dns",
-          "abuseipdb",
-          "shodan",
-          "onyphe",
-          "certspotter",
-          "urlhaus",
-          "proofpoint_et",
-          "snort",
-          "crtsh"
-         ],
-         "final_category": "apt_targeted",
-         "queue_final": {
-          "round": 2,
-          "status": "round_2_drained",
-          "note": "Round 2 (budget ~6 calls, used 6): added 3 cc17bcc7-imphash siblings (long-tail dbconfig.dll family), 2 candidate siblings via 149.33.7.161 VT communicating_files (Python ops tooling), negative CT finding on both C2 domains, imphash discrimination triage (cc17bcc7 real, d42595b6 commodity, 19172d96 singleton). Backlog saturated — remaining pivots are either no_api_key (OpenCTI/Whoxy/EmailRep) or credit_metered (Shodan)."
-         }
-        }
-       }
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
    "_ts": 1792485829.1064777,
    "msg": {
     "message": {
@@ -8665,60 +7965,6 @@
        "type": "tool_use",
        "name": "mcp__graph__queue_status",
        "input": {}
-      }
-     ]
-    }
-   }
-  },
-  {
-   "kind": "agent_assistant",
-   "_ts": 1792485928.343459,
-   "msg": {
-    "message": {
-     "content": [
-      {
-       "type": "tool_use",
-       "name": "mcp__graph__add_node",
-       "input": {
-        "type": "report",
-        "value": "lessons_learned",
-        "source": "agent",
-        "tags": [
-         "report",
-         "retrospective"
-        ],
-        "metadata": {
-         "blockers": [
-          "OpenCTI community KG dead the entire run: 23 opencti_lookup_indicator pivots skipped as no_api_key — the single source that gives named-actor/campaign attribution is unavailable, forcing attribution to rest on VT comments + external reports we cannot machine-cite",
-          "Shodan credit-metered guard disabled 7 cluster-sizing shodan_search pivots on 4 JARMs + 3 ASNs — had to approximate cluster size from shodan_host_count facets only, blind to filtered combinations (JARM+port+country)",
-          "Pivot queue ended at pending=196 / done=59: 60-turn drain cap + BOUNCE_TOTAL_CTI_BUDGET=82 ran out well before draining imphash/circl/leakix/mnemonic fan-out across 13 hashes — triage ended with 77% of enqueued work unexecuted",
-          "No tool to parse PE Authenticode cert from a hash — cert_serial 39E43998EBB35F6D2D513A668C6A85F6 ('Donald Gay' / 'Flyland Software') and signer identity had to be reconstructed from VT behaviour reports instead of pulled directly off the sample",
-          "VT free-tier 4 req/min + 10 virustotal_file pivots done out of 13 enqueued: the response-side graph (communicating_files, resolutions, submitters) is where same_imphash and darkcomp cluster emerge, and we were throttled off it before finishing"
-         ],
-         "missing_capabilities": [
-          "No Authenticode / PE signature extractor (signer CN, serial, timestamp, chain) — forced to infer code-signing abuse from VT prose; a direct 'pe_signature' source would promote cert_serial pivots deterministically",
-          "No TLS-cert-SAN → domain reverse lookup other than crt.sh query by text: a cert SHA256 or serial from a C2 banner cannot be fanned-out to co-signed sister domains in one call",
-          "No malware-config / C2 extractor (DarkComp / Nimbus loader / RESocks) — config strings and C2 URL templates had to be recovered from VT behaviour text, not structured",
-          "No Shodan-free JARM-cluster enumerator that bypasses the credit guard — netlas_jarm/zoomeye_jarm partially cover it but return different populations; no unified JARM-member tool",
-          "No cross-run / cross-investigation pivot memoisation: every MuddyWater-related run re-queries the same hashes/IPs/certs — a 'known_cluster' cache keyed on imphash + cert_serial + JARM would short-circuit most of the OpenCTI gap"
-         ],
-         "suggestions": [
-          "Enable OpenCTI community token in .env.example and surface AUTH_REQUIRED in /api/quota so operators see the dead source immediately rather than discovering it in gaps_report at the end",
-          "Add a 'malware_cluster_cache' source keyed by imphash/cert_serial/JARM returning previously-attributed actor + known IOCs, bypassing OpenCTI when community KG is down (uses local prior investigations as the KG)",
-          "Raise BOUNCE_PIVOT_DRAIN_ROUNDS or add adaptive drain that keeps draining while new high-confidence attribution nodes appear per round, instead of a flat 3-round cap",
-          "Add pe_authenticode source (binary → signer, serial, publisher, revocation status) so cert_serial pivots fire from the hash node directly, not from a VT behaviour report prose extraction",
-          "Add a mandatory pivot rule for imphash: once ≥3 hashes share an imphash, auto-promote the imphash to a cluster node and enqueue malwarebazaar_imphash + VT behavioural-cluster pivot — I had to do this reasoning manually across 3 cc17bcc7_cluster hashes"
-         ],
-         "noteworthy": [
-          "Attribution bridge: UNC1549 + MuddyWater + Void Manticore converge on the SAME infra (same_imphash chain, shared NameSilo registrant [registrant email redacted] → '[registrant name redacted]' persona) — MOIS umbrella is operationally observable from infra, not just reports",
-          "Code-signing abuse via 'Donald Gay' / Flyland Software legitimate cert used to sign stagecomp + darkcomp samples (revoked serial 39E43998EBB35F6D2D513A668C6A85F6) — rare DIGITALLY-SIGNED Iran-nexus loader",
-          "RESocks (red-team pentesting tool, open-source) weaponised as operator SOCKS proxy on 162.0.230.185 — commodity red-team tooling adopted by state actor, worth a 'resocks_proxy' detection rule",
-          "C2 46.30.188.99:8443/api/cmd/ uses non-standard HTTPS port + /api/cmd/ URI path — a Suricata/Snort rule on this exact URI across non-443 ports is a cheap, high-fidelity DarkComp detect",
-          "mazafakaerindahouse.info — operator OPSEC slip: Russian-transliterated obscenity in domain name registered under outlook.com privacy-mail, high-signal for pivoting via Whoxy reverse-WHOIS on the registrant email"
-         ],
-         "self_critique": "Core case solved: seed hash attributed to MuddyWater/UNC1549 with DarkComp family, 3 C2s, imphash cluster, operator persona, code-signing abuse. Weaknesses: 196 pivots left pending (budget exhausted on fan-out instead of depth); attribution rests on VT prose because OpenCTI was dead; Authenticode cert reconstructed indirectly; no structured malware-config extraction. Next time: fail-fast on dead OpenCTI with a loud banner, prioritise depth over fan-out on confirmed-APT clusters, and raise the drain cap when per-round attribution nodes keep growing."
-        }
-       }
       }
      ]
     }
