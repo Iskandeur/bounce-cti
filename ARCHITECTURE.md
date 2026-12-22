@@ -924,6 +924,28 @@ Conformance contract enforced by the pure builder (locked by
   `object_refs: [identity]`, which STIX requires to be non-empty), so a bundle
   where everything was excluded still says so instead of arriving silently empty.
 
+### `backend/citation.py`
+**Checked citations.** The `source` of `add_node` / `add_edge` is written by the
+model; the server no longer takes it on trust. In `graph_mcp`, a node is a fact
+only if (a) a tool of the cited source was called in **this** investigation and
+(b) the value appears in that tool's answer as recorded in the event log
+(`agent_user` tool results), after normalisation (case, defang, IDN both ways,
+`host:port` → host, URL → host, abuse.ch dashed tag form, `AS` prefix, a
+2-letter country code as a JSON token). Otherwise it is kept as a lead: tag
+`unverified` (so `is_actionable` keeps it out of the blocklist, detection,
+takedown and STIX, and dossiers / PDF list it under the leads heading),
+confidence ≤ 0.35, and `metadata.citation` (written by the server only) says
+why. A later checked write lifts it; a later weaker write does not downgrade a
+checked node. Tag promotion (`tag_promotion`) never verifies: the promoted
+`threat_actor` / `phishing_kit` node is a lead unless a source already ratified
+it, and its edge is a lead edge (≤ 0.35). An attribution edge (`attributed_to`,
+`operated_by`, `uses_kit`, `related_actor`) whose cited source's answer does not
+name the actor is stored with source `unverified:<source>`; STIX drops lead
+edges (`is_lead_edge`), and a checked attribution replaces a lead edge on
+upsert. Edge auto-stubs are `unverified` until a source has them. Seeds, `user`
+and import sources are `declared` (marked, not checked); `report` nodes are not
+checked. Locked by `tests/test_citation_check.py`.
+
 ### `backend/context_pool.py`
 The **second epistemic tier**. The ~90 source tools return *observations*; this
 module governs the two weaker inputs — the agent's **parametric memory** and
