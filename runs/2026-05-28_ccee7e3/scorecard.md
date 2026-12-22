@@ -68,7 +68,7 @@ in the first scoring pass.
 **Pass 2 (hand audit):** all three are **false positives** — they are RDAP
 registrant / IP-block-owner vcards with full provenance in `metadata`:
 - `[registrant-1 name redacted]` — RDAP identitydigital.services registrant vcard for a
-  cluster sibling (`emails:[[registrant-1 email redacted]]`, declared NYC address w/
+  cluster sibling (`emails:[registrant-1 email redacted]`, declared NYC address w/
   invalid zip — a flagged false-persona, correctly tagged `false_persona`).
 - `[registrant-3 name redacted]` — RIPE RDAP `[registrant-3 RIPE handle redacted]` for `170.168.61.0/24`
   (`source:rdap`, `asn:AS63023`).

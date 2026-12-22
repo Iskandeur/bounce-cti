@@ -185,7 +185,7 @@ on hand audit as legitimate RDAP data. Cross-check these if re-auditing:
 
 - **c2 `person:[registrant-1 name redacted]`** — `metadata.evidence` = "RDAP
   identitydigital.services registrant vcard for mazafakaerindahouse.info";
-  carries `emails:[[registrant-1 email redacted]]`, declared NYC address w/ invalid
+  carries `emails:[registrant-1 email redacted]`, declared NYC address w/ invalid
   zip, tagged `false_persona`/`muddywater_operator_candidate`. Real registrant
   intel, not fabricated. (Also c2 `person:[registrant-2 name redacted]` — RDAP NameSilo vcard
   for brendysubs.com, `[registrant-2 email redacted]`, tagged
