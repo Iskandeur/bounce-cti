@@ -183,16 +183,16 @@ Per-case missing nodes / edges, noise, pivot misses, hand-audit notes.
 The corpus-only hallucination heuristic flagged 3 `person` nodes; all cleared
 on hand audit as legitimate RDAP data. Cross-check these if re-auditing:
 
-- **c2 `person:Johnik Makedonskiy`** — `metadata.evidence` = "RDAP
+- **c2 `person:[registrant name redacted]`** — `metadata.evidence` = "RDAP
   identitydigital.services registrant vcard for mazafakaerindahouse.info";
-  carries `emails:[modafabiches@outlook.com]`, declared NYC address w/ invalid
+  carries `emails:[[registrant email redacted]]`, declared NYC address w/ invalid
   zip, tagged `false_persona`/`muddywater_operator_candidate`. Real registrant
-  intel, not fabricated. (Also c2 `person:Ogwe Chibuike` — RDAP NameSilo vcard
-  for brendysubs.com, `chibuike.ogwe.232986@unn.edu.ng`, tagged
+  intel, not fabricated. (Also c2 `person:[registrant name redacted]` — RDAP NameSilo vcard
+  for brendysubs.com, `[registrant email redacted]`, tagged
   `false_flag_candidate`.)
-- **c7 `person:Costel Savulescu`** — `source:rdap`, `evidence` = "RIPE RDAP
+- **c7 `person:[registrant name redacted]`** — `source:rdap`, `evidence` = "RIPE RDAP
   ORG-CS1103-RIPE for 170.168.61.0/24", `asn:AS63023`.
-- **c7 `person:Dmitrii Vladimirovich Malkov`** — `source:rdap`, `evidence` =
+- **c7 `person:[registrant name redacted]`** — `source:rdap`, `evidence` =
   "RIPE RDAP ORG-DVM4-RIPE for 176.53.146.0/23", `asn:AS48108`.
 
 All four have explicit provenance metadata citing a specific RDAP object → 
