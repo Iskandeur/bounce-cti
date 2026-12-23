@@ -450,10 +450,15 @@ eval/baseline.py        # Bare-model baseline (EVAL_PROTOCOL §4.D): run --arm m
                         #   gives each seed to the same model with no Bounce-CTI tool
                         #   (empty cwd, no MCP, filtered env); compare scores every side
                         #   with eval/scorer.py itself (score_case(case, out_dir)).
+                        #   The web arm's WebFetch is granted on eval/reference_hosts.py
+                        #   only (never the seed's infrastructure; exit 3 if a host off
+                        #   the list was opened).
                         #   run --seeds <batch>/seeds.json runs a prospective batch
                         #   (each run.json says started_at / finished_at, UTC: seal
                         #   checks rule 1 on it).
                         #   Stdlib only
+eval/reference_hosts.py # The hosts the web arm may open. Editing it changes the arm:
+                        #   bump VERSION, before a batch is drawn
 eval/baseline/<date>/   # Committed baseline results: results.json (scores, models,
                         #   hosts the web arm read) + results.md. No raw answers
 eval/prospective.py     # Prospective cases (EVAL_PROTOCOL §4.E): seal <batch> freezes
