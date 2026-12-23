@@ -6,7 +6,9 @@ Bounce-CTI around it, in two arms:
 
 - ``memory``: no tool at all (``--tools ""``). What the model already knows.
 - ``web``: the CLI's own WebSearch and WebFetch, nothing else. Roughly what an
-  analyst gets by pasting the seed into a chat that can search the web.
+  analyst gets by pasting the seed into a chat that can search the web. WebFetch
+  connects from this machine, so it is granted on eval/reference_hosts.py only
+  (lookup services, feeds, publishers): the seed's infrastructure is never opened.
 
 Both arms get the same short analyst brief and answer in one fixed JSON shape
 (indicators, attribution, verdict). The answer becomes a graph of the shape
@@ -36,6 +38,7 @@ Usage:
     python3 eval/baseline.py run --arm web --model claude-opus-5 --out ... 2 3 8 9 12 N1 N2 N3
     python3 eval/baseline.py run --arm web --model claude-opus-5 --out ... \\
         --seeds <batch>/seeds.json P1 P2 ...   # a prospective batch (§4.E)
+        # exit 3 = a page was opened off the list: stopped before the next seed
     python3 eval/baseline.py compare --out eval/baseline/<date> \\
         [--bounce <dir with c02/graph.json…, as fetch.py writes>] \\
         [--bounce-model claude-opus-5] [--date <date>] [--write]
@@ -71,11 +74,13 @@ import scorer  # noqa: E402
 # No fallback: a copy of cases.py without the table would silently report every
 # web run as "answer key not reached". Fail loudly instead.
 from cases import GT_SOURCE_HOSTS  # noqa: E402
+import reference_hosts  # noqa: E402
 
 ARMS = {"memory": "", "web": "WebSearch,WebFetch"}
 FRESH_SUBSET = (2, 3, 8, 9, 12)
 TIMEOUT_S = {"memory": 600, "web": 1800}
 MAX_TURNS = {"memory": 2, "web": 40}
+EXIT_GUARD = 3
 
 # Environment the bare run inherits: enough to find the CLI and its own login,
 # nothing that would change its behaviour (effort level, nested-session flags,
@@ -125,7 +130,24 @@ def prompt_sha(prompt: str) -> str:
     return hashlib.sha1(prompt.encode("utf-8")).hexdigest()[:12]
 
 
-def build_cmd(claude_bin: str, arm: str, model: str, prompt: str) -> list[str]:
+def seed_host(case: dict) -> str | None:
+    """The host a seed names (domain, ip, url), None for a hash or an email."""
+    if case["seed_type"] not in ("domain", "ip", "url"):
+        return None
+    v = refang(str(case["seed_value"]))
+    return (_host(v if "://" in v else f"http://{v}") or "").rstrip(".") or None
+
+
+def fetch_hosts(case: dict) -> list[str]:
+    """The hosts the web arm may open for this seed: the reference list, minus
+    any entry the seed itself lives on."""
+    seed = seed_host(case)
+    return [h for h in reference_hosts.HOSTS if not (seed and _on(seed, [h]))]
+
+
+def build_cmd(claude_bin: str, arm: str, model: str, prompt: str,
+              hosts: list[str] | None = None) -> list[str]:
+    """``hosts``: what WebFetch may open (web arm), the reference list by default."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}")
     cmd = [
@@ -141,20 +163,37 @@ def build_cmd(claude_bin: str, arm: str, model: str, prompt: str) -> list[str]:
     if ARMS[arm]:
         # --tools only offers a tool; in -p mode nobody is there to grant it, so
         # without this every call is denied and the arm answers from memory.
-        cmd += ["--allowedTools", ARMS[arm]]
+        # WebFetch connects from this machine: a bare "WebFetch" let the model open
+        # the seed's own address (lot2c, 2026-12-23). It is granted host by host, and
+        # the CLI refuses the rest before any connection. A redirect to another host
+        # is handed back to the model, whose next call goes through the same rules.
+        # --restricted leaves out the operator's settings files, whose own allow
+        # rules would widen the grant; a CLI too old to know it refuses to start.
+        rules = ["WebSearch"]
+        for h in (reference_hosts.HOSTS if hosts is None else hosts):
+            rules += [f"WebFetch(domain:{h})", f"WebFetch(domain:*.{h})"]
+        cmd += ["--restricted", "--permission-mode", "dontAsk", "--allowedTools", ",".join(rules)]
     return cmd
 
 
 # The CLI's own refusal, at the start of the tool result. Matched there only: a
 # fetched page that talks about "permission denied" is a page that was read.
-_DENIED_RE = re.compile(r"^\s*Claude requested permissions to use \w+, but you haven't granted it")
+_DENIED_RE = re.compile(r"^\s*(?:Claude requested permissions to use \w+, but you haven't granted it"
+                        r"|Permission to use \w+ has been denied)")
+
+
+def _refused(result: dict) -> bool:
+    """The CLI's own record of the decision when the stream has it, else its words."""
+    if result.get("decision"):
+        return result["decision"] != "accept"
+    return bool(_DENIED_RE.search(result["text"] or ""))
 
 
 def permission_denials(parsed: dict) -> int:
-    """Tool calls the CLI refused. A web arm that was refused its tools is a
-    memory arm with a different label: compare() reports it, never scores it
-    as a web result."""
-    return sum(1 for r in parsed["tool_results"] if _DENIED_RE.search(r["text"] or ""))
+    """Tool calls the CLI refused: a host off the reference list (``refused_hosts``),
+    or a tool never granted. A web arm that was refused its tools is a memory arm
+    with a different label: compare() reports the count."""
+    return sum(1 for r in parsed["tool_results"] if _refused(r))
 
 
 def child_env(environ: dict) -> dict:
@@ -225,10 +264,15 @@ def parse_stream(lines) -> dict:
                     out["tool_calls"].append({"id": b.get("id"), "name": b.get("name"),
                                               "input": b.get("input") or {}})
         elif t == "user":
+            decisions = {m.get("id"): m.get("permission_decision") or {}
+                         for m in e.get("tool_result_meta") or [] if isinstance(m, dict)}
             for b in (e.get("message") or {}).get("content") or []:
                 if isinstance(b, dict) and b.get("type") == "tool_result":
+                    d = decisions.get(b.get("tool_use_id")) or {}
                     out["tool_results"].append({"id": b.get("tool_use_id"),
-                                                "text": _block_text(b.get("content"))})
+                                                "text": _block_text(b.get("content")),
+                                                "decision": d.get("decision"),
+                                                "reason": d.get("reason_type")})
         elif t == "result":
             out["final"] = e.get("result") or ""
             out["num_turns"] = e.get("num_turns")
@@ -394,13 +438,33 @@ def _host(url: str) -> str | None:
 
 def hosts_read(parsed: dict) -> list[str]:
     """Hosts of the pages actually fetched (a refused fetch read nothing)."""
-    denied = {r["id"] for r in parsed["tool_results"] if _DENIED_RE.search(r["text"] or "")}
+    return _fetched(parsed, refused=False)
+
+
+def refused_hosts(parsed: dict) -> list[str]:
+    """Hosts the model asked for and the CLI refused: no connection was made."""
+    return _fetched(parsed, refused=True)
+
+
+def _fetched(parsed: dict, refused: bool) -> list[str]:
+    denied = {r["id"] for r in parsed["tool_results"] if _refused(r)}
     hosts = set()
     for c in parsed["tool_calls"]:
         url = (c.get("input") or {}).get("url")
-        if url and c.get("id") not in denied:
+        if url and (c.get("id") in denied) == refused:
             hosts.add(_host(url) or url)
     return sorted(h for h in hosts if h)
+
+
+def off_list_hosts(parsed: dict, allowed: list[str]) -> list[str]:
+    """Hosts opened although the list does not have them: the guard did not hold.
+    The CLI opens a few documentation sites of its own accord (docs.python.org,
+    react.dev), a list fixed in the CLI, and records them with the reason "other":
+    not counted. A call with no recorded decision is counted."""
+    own = {r["id"] for r in parsed["tool_results"]
+           if r.get("decision") == "accept" and r.get("reason") == "other"}
+    rest = dict(parsed, tool_calls=[c for c in parsed["tool_calls"] if c.get("id") not in own])
+    return [h for h in hosts_read(rest) if not _on(h, allowed)]
 
 
 _URL_RE = re.compile(r"https?://[^\s\"'<>)\]}]+")
@@ -412,7 +476,7 @@ def hosts_seen(parsed: dict) -> list[str]:
     search_ids = {c["id"] for c in parsed["tool_calls"] if c.get("name") == "WebSearch"}
     hosts = set()
     for r in parsed["tool_results"]:
-        if r["id"] in search_ids and not _DENIED_RE.search(r["text"] or ""):
+        if r["id"] in search_ids and not _refused(r):
             for url in _URL_RE.findall(r["text"] or ""):
                 h = _host(url)
                 if h:
@@ -464,7 +528,8 @@ def run_case(label: str, arm: str, model: str, out: Path, claude_bin: str,
     d = out / arm / dname
     d.mkdir(parents=True, exist_ok=True)
     prompt = build_prompt(case, arm)
-    cmd = build_cmd(claude_bin, arm, model, prompt)
+    allowed = fetch_hosts(case) if arm == "web" else []
+    cmd = build_cmd(claude_bin, arm, model, prompt, allowed)
     started = time.time()
     timed_out = False
     with tempfile.TemporaryDirectory(prefix="bounce-baseline-") as cwd, \
@@ -496,6 +561,10 @@ def run_case(label: str, arm: str, model: str, out: Path, claude_bin: str,
         "is_error": parsed["is_error"], "answer_parsed": answer is not None,
         "tool_calls": [c["name"] for c in parsed["tool_calls"]], "hosts_read": hosts_read(parsed),
         "hosts_seen": hosts_seen(parsed), "permission_denials": permission_denials(parsed),
+        # Which list WebFetch was held to (None: no web tool), what it refused, and
+        # what was opened in spite of it (main stops there).
+        "fetch_guard": reference_hosts.VERSION if arm == "web" else None,
+        "refused_hosts": refused_hosts(parsed), "off_list_hosts": off_list_hosts(parsed, allowed),
         "stderr_tail": (stderr or "")[-300:],
     }
     (d / "run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -657,6 +726,7 @@ def _slim(sides: dict) -> dict:
             row["run"] = {k: run.get(k) for k in ("model", "cli", "wall_s", "num_turns", "timed_out",
                                                   "answer_parsed", "tool_calls", "hosts_read",
                                                   "hosts_seen", "permission_denials", "answer_key",
+                                                  "fetch_guard", "refused_hosts",
                                                   "prompt_sha", "stale_brief")
                           if k in run}
             slim[s][l] = row
@@ -696,6 +766,10 @@ def main(argv=None) -> int:
             print(json.dumps({k: meta[k] for k in ("case", "arm", "model", "wall_s", "num_turns",
                                                     "answer_parsed", "timed_out",
                                                     "permission_denials")}), flush=True)
+            if meta["off_list_hosts"]:
+                print(f"{label}: opened off the reference list: {', '.join(meta['off_list_hosts'])}. "
+                      "The fetch guard did not hold; stopping before the next seed.", file=sys.stderr)
+                return EXIT_GUARD
         return 0
     sides = compare(args.out, args.bounce, args.cases)
     md = render_md(sides, args.cases, args.title, args.note)

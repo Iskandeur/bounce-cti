@@ -1062,7 +1062,11 @@ MCP server and a filtered environment; it keeps `stream.jsonl`, the parsed
 `answer.json`, and a `graph.json` + `transcript.json` in the shapes
 `eval/fetch.py` writes, with run facts in `run.json` (model from the init
 event, hosts fetched, hosts linked from search results, refused tool calls;
-`compare` re-derives the last three from `stream.jsonl`). It scores every side with
+`compare` re-derives the last three from `stream.jsonl`). WebFetch connects from
+the machine that runs the eval, so it is granted host by host on
+`eval/reference_hosts.py` (minus the seed's own host) and the CLI refuses the
+rest: the web arm never opens the seed's infrastructure. `run` exits 3 before the
+next seed if the stream shows a host opened off that list. It scores every side with
 `scorer.score_case(case, out_dir)` / `score_negative(neg, out_dir)` and, with
 `--write`, leaves `results.json` (scores only) and `results.md`. A citation the
 model writes is kept as `claimed_*` metadata, never as provenance; the

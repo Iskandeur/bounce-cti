@@ -7,6 +7,7 @@ make its own attributions "traceable" by writing them itself.
 """
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -47,7 +48,8 @@ def test_the_bare_run_gets_no_bounce_tool_and_no_mcp_server():
     assert web[web.index("--tools") + 1] == "WebSearch,WebFetch"
     # Offered is not granted: in -p mode an offered tool that is not allowed is
     # refused on every call (the first web run of 2026-10-21 got nothing else).
-    assert web[web.index("--allowedTools") + 1] == "WebSearch,WebFetch"
+    rules = web[web.index("--allowedTools") + 1].split(",")
+    assert "WebSearch" in rules and "WebFetch(domain:abuse.ch)" in rules
     assert "--allowedTools" not in mem
     for cmd in (mem, web):
         assert "--strict-mcp-config" in cmd
@@ -269,3 +271,125 @@ def test_a_defanged_link_in_a_search_result_does_not_end_the_run():
                                {"id": "f", "text": ""}]}
     assert bl.hosts_seen(parsed) == ["ok.example"]
     assert bl.hosts_read(parsed) == ["http://evil[.]example/a"]
+
+
+# ── the web arm never opens the seed's infrastructure ──────────────────────
+
+IP_SEED = {"case_id": "P1", "name": "P1", "seed_type": "ip", "seed_value": "203.0.113.7"}
+
+
+def _granted(cmd: list[str]) -> list[str]:
+    return cmd[cmd.index("--allowedTools") + 1].split(",")
+
+
+def _opens(rules: list[str], host: str) -> bool:
+    """The CLI's own matching of WebFetch(domain:…), as observed on 2.1.354: a bare
+    host is exact, "*.x" is any subdomain of x and not x."""
+    pats = [r[len("WebFetch(domain:"):-1] for r in rules if r.startswith("WebFetch(domain:")]
+    return any(host.endswith(p[1:]) if p.startswith("*.") else host == p for p in pats)
+
+
+def test_the_web_arm_is_never_granted_an_open_webfetch():
+    cmd = bl.build_cmd("claude", "web", "claude-opus-5", "p")
+    rules = _granted(cmd)
+    assert "WebFetch" not in rules and "WebFetch(*)" not in rules and "WebFetch(domain:*)" not in rules
+    assert all(r == "WebSearch" or r.startswith("WebFetch(domain:") for r in rules)
+    # An allow rule in the operator's settings would widen the grant; bypassing
+    # permissions would void it.
+    assert "--restricted" in cmd and cmd[cmd.index("--permission-mode") + 1] == "dontAsk"
+    assert not any("dangerously" in a for a in cmd)
+
+
+def test_targets_relays_and_lookalikes_are_not_opened_and_references_are():
+    rules = _granted(bl.build_cmd("claude", "web", "m", "p", bl.fetch_hosts(IP_SEED)))
+    for host in ("203.0.113.7", "c2.example", "abuse.ch.evil.example", "notabuse.ch", "r.jina.ai",
+                 "api.allorigins.win", "web.archive.org", "x.pages.dev", "x.github.io"):
+        assert not _opens(rules, host), host
+    for host in ("threatfox.abuse.ch", "www.virustotal.com", "crt.sh", "github.com", "urlscan.io"):
+        assert _opens(rules, host), host
+
+
+def test_the_list_holds_plain_hosts_and_every_ground_truth_source():
+    hosts = bl.reference_hosts.HOSTS
+    assert len(hosts) == len(set(hosts))
+    for h in hosts:
+        # No wildcard, no scheme, no comma (the rules are joined by one), no bare
+        # TLD, no IP address.
+        assert re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", h), h
+    # §4.D reports whether the arm reached the write-up: it must be able to.
+    for sources in bl.GT_SOURCE_HOSTS.values():
+        assert all(bl._on(s, list(hosts)) for s in sources), sources
+
+
+def test_a_seed_on_a_listed_host_takes_that_host_off_the_list():
+    for stype, value in (("url", "hxxps://raw.githubusercontent[.]com/u/r/main/a.ps1"),
+                         ("domain", "raw.githubusercontent.com")):
+        hosts = bl.fetch_hosts({"seed_type": stype, "seed_value": value})
+        assert "raw.githubusercontent.com" not in hosts and "github.com" in hosts
+    assert bl.seed_host({"seed_type": "hash", "seed_value": "ab" * 32}) is None
+    assert bl.seed_host(IP_SEED) == "203.0.113.7"
+
+
+def _fetch_events(url: str, text: str, decision: str | None, reason: str | None) -> list[str]:
+    user = {"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": "t", "content": text}]}}
+    if decision:
+        user["tool_result_meta"] = [{"id": "t", "permission_decision": {
+            "decision": decision, "reason_type": reason}}]
+    return [json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "t", "name": "WebFetch", "input": {"url": url}}]}}), json.dumps(user)]
+
+
+def test_a_refused_fetch_is_no_page_read_and_an_opened_target_is_a_breach():
+    denied = "Permission to use WebFetch has been denied because Claude Code is running in don't ask mode."
+    allowed = bl.fetch_hosts(IP_SEED)
+    url = "http://203.0.113.7:8080/"
+    for decision in ("reject", None):   # with the CLI's record, and from its words alone
+        p = bl.parse_stream(_fetch_events(url, denied, decision, "mode"))
+        assert bl.hosts_read(p) == [] and bl.refused_hosts(p) == ["203.0.113.7"]
+        assert bl.permission_denials(p) == 1 and bl.off_list_hosts(p, allowed) == []
+    # A connection error is a connection: the target saw it.
+    for decision, reason in (("accept", "rule"), ("accept", "mode"), (None, None)):
+        p = bl.parse_stream(_fetch_events(url, "self signed certificate", decision, reason))
+        assert bl.off_list_hosts(p, allowed) == ["203.0.113.7"]
+    # A page that quotes the refusal does not pass for one when the CLI says it was read.
+    p = bl.parse_stream(_fetch_events(url, denied, "accept", "rule"))
+    assert bl.off_list_hosts(p, allowed) == ["203.0.113.7"]
+    # The CLI's own documentation sites, and a listed host, are no breach.
+    p = bl.parse_stream(_fetch_events("https://docs.python.org/3/", "x", "accept", "other"))
+    assert bl.off_list_hosts(p, allowed) == []
+    p = bl.parse_stream(_fetch_events("https://threatfox.abuse.ch/x", "x", "accept", "rule"))
+    assert bl.off_list_hosts(p, allowed) == []
+
+
+def _fake_claude(tmp_path: Path, events: list[str]) -> Path:
+    fake = tmp_path / "claude"
+    (tmp_path / "events").write_text("\n".join(events) + "\n")
+    fake.write_text(f"#!{sys.executable}\nimport sys\n"
+                    f"open({str(tmp_path / 'argv')!r}, 'a').write('\\n'.join(sys.argv[1:]) + '\\n--end--\\n')\n"
+                    f"sys.stdout.write(open({str(tmp_path / 'events')!r}).read())\n")
+    fake.chmod(0o755)
+    return fake
+
+
+def test_a_run_that_opened_a_target_stops_the_batch(tmp_path, capsys):
+    seeds = tmp_path / "seeds.json"
+    seeds.write_text(json.dumps([dict(label=l, seed_type="ip", seed_value=v)
+                                 for l, v in (("P1", "203.0.113.7"), ("P2", "203.0.113.8"))]))
+
+    def run(events, out):
+        (tmp_path / "argv").unlink(missing_ok=True)
+        rc = bl.main(["run", "--arm", "web", "--model", "m", "--out", str(tmp_path / out), "--seeds",
+                      str(seeds), "--claude", str(_fake_claude(tmp_path, events)), "P1", "P2"])
+        return rc, (tmp_path / "argv").read_text()
+
+    rc, argv = run(_fetch_events("http://203.0.113.7/", "x", "accept", "rule"), "a")
+    assert rc == bl.EXIT_GUARD and argv.count("--end--") == 1
+    assert "203.0.113.7" in capsys.readouterr().err
+    rc, argv = run(_fetch_events("http://203.0.113.7/", "x", "reject", "mode"), "b")
+    assert rc == 0 and argv.count("--end--") == 2
+    # What run() really hands the CLI, not only what build_cmd can build.
+    assert "--restricted" in argv and "WebFetch(domain:abuse.ch)" in argv and "\nWebFetch\n" not in argv
+    meta = json.loads((tmp_path / "b" / "web" / "P1" / "run.json").read_text())
+    assert meta["fetch_guard"] == bl.reference_hosts.VERSION
+    assert meta["refused_hosts"] == ["203.0.113.7"] and meta["off_list_hosts"] == []

@@ -97,6 +97,8 @@ python3 eval/baseline.py run --arm web --model claude-opus-5 --out $B-base \
 python3 eval/prospective.py pivot --batch $B --out $B-pivot $S   # last: seal within the hour
 python3 eval/prospective.py seal --batch $B --arm bounce=$B-bounce --arm web=$B-base/web \
     --arm pivot-1=$B-pivot $S
+# The web arm opens the hosts of eval/reference_hosts.py only, never the seed's
+# infrastructure. Exit 3 = it opened another one: stop, the guard did not hold.
 # seal refuses a run started over 48 h after its seed was first listed, a Bounce-CTI
 # run not done, and a web run without an answer. A seed whose web run read a
 # write-up about it (hosts_read in its run.json) leaves at the seal:
