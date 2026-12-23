@@ -466,7 +466,8 @@ eval/prospective.py     # Prospective cases (EVAL_PROTOCOL §4.E): seal <batch> 
                         #   under hostname AND domain. Manifest not the committed one = exit 1;
                         #   a lookup failed at T seals nothing (exit 4; OTX_API_KEY for a batch).
                         #   --server/--cookies (admin session): `seeds` picks a batch from
-                        #   /api/admin/eval/fresh_iocs (pick/1, one per family, once),
+                        #   /api/admin/eval/fresh_iocs (pick/2: one per family, once, each
+                        #   chosen entry read by id first, a ghost one set aside),
                         #   `preflight`, and seal/check under judge v2 via /judge, with a
                         #   positive control (a seed must be listed in its own feed at T,
                         #   else exit 4; one its search misses is read by id: still in the

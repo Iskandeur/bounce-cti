@@ -153,6 +153,17 @@ def test_an_entry_not_found_is_not_present_and_anything_else_an_error():
         assert J.threatfox_entry(bad, key=KEY, opener=o)["state"] == "error" and o.seen == []
 
 
+def test_a_found_entry_is_the_bare_object_and_a_dead_id_is_not_present():
+    # The documented answer of {"query": "ioc"} has no query_status (2026-12-23).
+    entry = tf_entry(HASH, "sha256_hash", id_="1991256", first_seen="2026-10-26 23:07:27 UTC")
+    o = _opener(entry, {"query_status": "no_result"}, {"query_status": "ok", "data": [entry]})
+    r = J.threatfox_entry("1991256", key=KEY, opener=o, sleep=_no_sleep)
+    assert r["state"] == "present" and r["ioc"] == HASH and r["search"]["exact"] == "listed"
+    r = J.threatfox_entry("1991256", key=KEY, sleep=_no_sleep,
+                          opener=_opener({"query_status": "unknown_ioc_id"}))
+    assert r == {"state": "not_present", "id": "1991256", "status": "unknown_ioc_id"}
+
+
 def test_entries_by_feed_once_each():
     o = _opener({"query_status": "no_result"})
     doc = J.entries(["threatfox:41", " threatfox:41", "otx:p1", "urlhaus:9"], abusech_key=KEY, opener=o,
