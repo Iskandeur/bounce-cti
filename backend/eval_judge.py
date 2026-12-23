@@ -332,8 +332,10 @@ def threatfox_entry(entry_id, *, key: str, opener=None, retries: int = 3, backof
     searched back by its own value. ``{"state": "present", "id", "ioc",
     "ioc_type", "first_seen", "search": {"wildcard", "exact"}}``;
     ``{"state": "not_present", "id", "status"}`` when ThreatFox answered
-    ``no_result``; any other answer is an error, never "not present" (the
-    statuses of this query are not documented)."""
+    ``no_result`` or ``unknown_ioc_id``; any other answer is an error, never
+    "not present". A found entry is documented as the bare object, with no
+    ``query_status`` (2026-12-23: read as an error until then); the
+    ``{"query_status": "ok", "data": …}`` envelope is accepted too."""
     eid = str(entry_id or "").strip()
     if not _ENTRY_ID_RE.fullmatch(eid):
         return _error("not a ThreatFox entry id")
@@ -345,7 +347,9 @@ def threatfox_entry(entry_id, *, key: str, opener=None, retries: int = 3, backof
     data = body.get("data") if isinstance(body, dict) else None
     if isinstance(data, list) and len(data) == 1:
         data = data[0]
-    if status == "no_result":
+    if status is None and isinstance(body, dict) and body.get("id") is not None and body.get("ioc"):
+        status, data = "ok", body
+    if status in ("no_result", "unknown_ioc_id"):
         return {"state": "not_present", "id": eid, "status": status}
     if status != "ok" or not isinstance(data, dict):
         return _error(f"query_status {status!r}")

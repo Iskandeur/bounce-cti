@@ -1117,7 +1117,7 @@ polled through; a 4xx (an expired session) stops the command.
 
 With `--server <url> --cookies <jar>` (an admin session), the batch uses the
 server: `seeds` asks `GET /api/admin/eval/fresh_iocs` and picks by a fixed rule
-(`pick/1`: eligible only, one seed per family, the family's newest entry,
+(`pick/2`, chosen entries read by id first: eligible only, one seed per family, the family's newest entry,
 families newest first, `--avoid` the families of an earlier lot), writing
 `seeds.json` once; `preflight` judges the seeds alone; `seal` and `check` ask
 judge v2 through `POST /api/admin/eval/judge`, 20 claims a request. A batch is
