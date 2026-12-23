@@ -38,7 +38,8 @@ Usage:
     python3 eval/baseline.py run --arm web --model claude-opus-5 --out ... 2 3 8 9 12 N1 N2 N3
     python3 eval/baseline.py run --arm web --model claude-opus-5 --out ... \\
         --seeds <batch>/seeds.json P1 P2 ...   # a prospective batch (§4.E)
-        # exit 3 = a page was opened off the list: stopped before the next seed
+        # exit 3 = a page was opened off the list, 4 = the CLI did not start:
+        # stopped before the next seed
     python3 eval/baseline.py compare --out eval/baseline/<date> \\
         [--bounce <dir with c02/graph.json…, as fetch.py writes>] \\
         [--bounce-model claude-opus-5] [--date <date>] [--write]
@@ -81,6 +82,7 @@ FRESH_SUBSET = (2, 3, 8, 9, 12)
 TIMEOUT_S = {"memory": 600, "web": 1800}
 MAX_TURNS = {"memory": 2, "web": 40}
 EXIT_GUARD = 3
+EXIT_NO_START = 4
 
 # Environment the bare run inherits: enough to find the CLI and its own login,
 # nothing that would change its behaviour (effort level, nested-session flags,
@@ -766,6 +768,10 @@ def main(argv=None) -> int:
             print(json.dumps({k: meta[k] for k in ("case", "arm", "model", "wall_s", "num_turns",
                                                     "answer_parsed", "timed_out",
                                                     "permission_denials")}), flush=True)
+            if meta["rc"] and meta["model"] is None:
+                print(f"{label}: the CLI did not start (rc {meta['rc']}; the web arm needs one that "
+                      f"knows --restricted): {meta['stderr_tail']}", file=sys.stderr)
+                return EXIT_NO_START
             if meta["off_list_hosts"]:
                 print(f"{label}: opened off the reference list: {', '.join(meta['off_list_hosts'])}. "
                       "The fetch guard did not hold; stopping before the next seed.", file=sys.stderr)

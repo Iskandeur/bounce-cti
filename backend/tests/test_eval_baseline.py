@@ -303,7 +303,10 @@ def test_the_web_arm_is_never_granted_an_open_webfetch():
 def test_targets_relays_and_lookalikes_are_not_opened_and_references_are():
     rules = _granted(bl.build_cmd("claude", "web", "m", "p", bl.fetch_hosts(IP_SEED)))
     for host in ("203.0.113.7", "c2.example", "abuse.ch.evil.example", "notabuse.ch", "r.jina.ai",
-                 "api.allorigins.win", "web.archive.org", "x.pages.dev", "x.github.io"):
+                 "api.allorigins.win", "web.archive.org", "x.pages.dev", "x.github.io",
+                 # they probe the target when their page is asked for
+                 "api.hackertarget.com", "hackertarget.com", "viewdns.info", "sitecheck.sucuri.net",
+                 "who.is", "www.ipqualityscore.com", "gridinsoft.com", "radar.cloudflare.com"):
         assert not _opens(rules, host), host
     for host in ("threatfox.abuse.ch", "www.virustotal.com", "crt.sh", "github.com", "urlscan.io"):
         assert _opens(rules, host), host
@@ -370,6 +373,16 @@ def _fake_claude(tmp_path: Path, events: list[str]) -> Path:
                     f"sys.stdout.write(open({str(tmp_path / 'events')!r}).read())\n")
     fake.chmod(0o755)
     return fake
+
+
+def test_a_cli_that_does_not_start_stops_the_batch(tmp_path, capsys):
+    fake = tmp_path / "claude"
+    fake.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(\"error: unknown option '--restricted'\")\n")
+    fake.chmod(0o755)
+    rc = bl.main(["run", "--arm", "web", "--model", "m", "--out", str(tmp_path / "o"),
+                  "--claude", str(fake), "2", "3"])
+    assert rc == bl.EXIT_NO_START and "--restricted" in capsys.readouterr().err
+    assert not (tmp_path / "o" / "web" / "c03").exists()
 
 
 def test_a_run_that_opened_a_target_stops_the_batch(tmp_path, capsys):
