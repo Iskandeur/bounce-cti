@@ -72,7 +72,7 @@ timestamp. ``seal`` refuses ``--arm pivot-1=`` filled for other seeds or not wit
 before the seal: run it in the same hour as the other arms.
 
 ``seeds`` picks the batch from the server's fresh ThreatFox entries by a fixed
-rule (pick/1), once. Judge v2 has a positive control: a seed picked from a feed
+rule (pick/2), once. Judge v2 has a positive control: a seed picked from a feed
 must be listed in that section at T, or nothing is sealed (``preflight`` tells
 before the arms run). A seed the search does not return is then read by its id:
 an entry still in the feed is ``late`` (the search lags; the batch can be sealed
@@ -497,8 +497,39 @@ def pick(fresh: dict, n: int, avoid_families=()) -> list[dict]:
         seeds.append({"label": f"P{i}", "seed_type": c["seed_type"], "seed_value": c["seed_value"],
                       "first_seen": c["first_seen"], "source": c["source"], "family": c["family"],
                       "reporter": c.get("reporter"),
-                      "picked": f"pick/1 from fresh_iocs fetched {fresh.get('fetched_at')}"})
+                      "picked": f"pick/2 from fresh_iocs fetched {fresh.get('fetched_at')}"})
     return seeds
+
+
+def pick_readable(fresh: dict, n: int, avoid_families, lookup_entries) -> tuple[list[dict], dict]:
+    """``pick/2``: :func:`pick`, then each chosen feed entry is read by its id
+    before anything is written. The feed's export lists entries it no longer
+    holds (2026-12-23: 25 of the 100 newest eligible ones): such a seed can
+    never be sealed. It is set aside and the same rule applied again, so no
+    result of any arm, and no operator, chooses. Returns ``(seeds, {source:
+    why set aside})``. An entry that cannot be read at all raises: nothing is
+    written."""
+    skipped: dict[str, str] = {}
+    present: set[str] = set()
+    while True:
+        rest = dict(fresh, candidates=[c for c in fresh.get("candidates") or []
+                                       if c.get("source") not in skipped])
+        seeds = pick(rest, n, avoid_families)
+        ask = [s for s in seeds if seed_feed(s) and s["source"] not in present]
+        if not ask:
+            return seeds, skipped
+        got = lookup_entries([s["source"] for s in ask])
+        for s in ask:
+            e = got.get(s["source"]) or {}
+            if e.get("state") == "present" and _entry_is_seed(e, s):
+                present.add(s["source"])
+            elif e.get("state") == "present":
+                skipped[s["source"]] = "its entry holds another value"
+            elif e.get("state") == "not_present":
+                skipped[s["source"]] = f"not in the feed (query_status {e.get('status')!r})"
+            else:
+                raise ValueError(f"entry {s['source']} could not be read ({e.get('error')}): "
+                                 "nothing picked, run seeds again later")
 
 
 def families_of(paths) -> set[str]:
@@ -1276,12 +1307,12 @@ def main(argv=None) -> int:
             if (args.batch / "seeds.json").exists():
                 raise FileExistsError(f"{args.batch / 'seeds.json'} exists: seeds are picked once")
             fresh = server_call(server[0], f"/api/admin/eval/fresh_iocs?days={args.days}", opener=server[1])
-            seeds = pick(fresh, args.n, families_of(args.avoid))
+            seeds, skipped = pick_readable(fresh, args.n, families_of(args.avoid), v2["lookup_entries"])
             if not seeds:
                 # Nothing written: no seed was chosen, so a later attempt chooses nothing twice.
                 raise ValueError(f"no eligible seed among {fresh.get('count')} candidates")
             args.batch.mkdir(parents=True, exist_ok=True)
-            _dump(args.batch / "fresh_iocs.json", fresh)
+            _dump(args.batch / "fresh_iocs.json", dict(fresh, skipped_at_pick=skipped))
             _dump(args.batch / "seeds.json", seeds)
             print(f"{len(seeds)} seeds of {fresh.get('eligible')} eligible / {fresh.get('count')} candidates "
                   f"→ {args.batch / 'seeds.json'}; next: preflight, then the arms in the same hour")

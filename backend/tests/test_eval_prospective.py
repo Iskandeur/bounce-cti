@@ -563,7 +563,7 @@ def test_pick_is_mechanical_one_per_family_newest_first():
     seeds = P.pick(fresh, 2)
     assert [(s["label"], s["seed_value"], s["family"]) for s in seeds] == [
         ("P1", "a2.example", "win.a"), ("P2", "b1.example", "win.b")]
-    assert seeds[0]["picked"] == "pick/1 from fresh_iocs fetched 2026-10-26T18:00:00Z"
+    assert seeds[0]["picked"] == "pick/2 from fresh_iocs fetched 2026-10-26T18:00:00Z"
     assert P.pick(fresh, 2) == seeds                                    # same answer, same seeds
     assert [s["family"] for s in P.pick(fresh, 5, {"win.a"})] == ["win.b", "win.d"]
     for s in seeds:  # a picked seed is a valid seeds.json entry
@@ -576,16 +576,33 @@ def test_seeds_are_picked_once(tmp_path, monkeypatch):
     jar.write_text("# Netscape HTTP Cookie File\n")
     fresh = _fresh(("a1.example", "2026-10-26T10:00:00Z", "win.a", []))
     monkeypatch.setattr(P, "server_call", lambda *a, **k: fresh)
+    monkeypatch.setattr(P, "server_entries", lambda refs, **k: {
+        r: _present(r.split(":")[1], "a1.example", "domain") for r in refs})
     args = ["seeds", "--batch", str(batch), "--server", "https://srv", "--cookies", str(jar), "--n", "3"]
     assert P.main(args) == 0
     assert [s["seed_value"] for s in json.loads((batch / "seeds.json").read_text())] == ["a1.example"]
-    assert json.loads((batch / "fresh_iocs.json").read_text()) == fresh
+    assert json.loads((batch / "fresh_iocs.json").read_text()) == dict(fresh, skipped_at_pick={})
     assert P.main(args) == P.EXIT_USAGE          # picking again after seeing them is choosing
     assert P.main(["preflight", "--batch", str(batch)]) == P.EXIT_USAGE   # needs --server
     lot2 = tmp_path / "lot2"
     assert P.main(["seeds", "--batch", str(lot2), "--server", "https://srv", "--cookies", str(jar),
                    "--avoid", str(batch / "seeds.json")]) == P.EXIT_USAGE  # its only family is taken
     assert not lot2.exists()  # a failed pick writes nothing: no fresh_iocs.json, no seeds.json
+
+
+def test_a_ghost_entry_is_set_aside_before_anything_is_written():
+    fresh = _fresh(("a1.example", "2026-10-26T10:00:00Z", "win.a", []),
+                   ("a2.example", "2026-10-26T12:00:00Z", "win.a", []),
+                   ("b1.example", "2026-10-26T11:00:00Z", "win.b", []))
+    table = {"threatfox:0": _present("0", "a1.example", "domain"),
+             "threatfox:1": {"state": "not_present", "id": "1", "status": "unknown_ioc_id"},
+             "threatfox:2": _present("2", "b1.example", "domain")}
+    seeds, skipped = P.pick_readable(fresh, 2, (), lambda refs: {r: table[r] for r in refs})
+    # The family's next entry takes the ghost's place; families stay newest first.
+    assert [s["seed_value"] for s in seeds] == ["b1.example", "a1.example"]
+    assert list(skipped) == ["threatfox:1"]
+    with pytest.raises(ValueError, match="nothing picked"):
+        P.pick_readable(fresh, 2, (), lambda refs: {r: {"state": "error", "error": "429"} for r in refs})
 
 
 # ── the control reads an unseen seed by id (the 2026-10-27 canary) ─────────
