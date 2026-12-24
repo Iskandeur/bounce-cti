@@ -1163,7 +1163,9 @@ domain), ThreatFox `search_ioc`, URLhaus (host or URL) and MalwareBazaar
 `get_info`, by type. ThreatFox searches by substring, so a listing counts only
 when its indicator is the claim (an `ip:port` on the claimed host for an ip).
 Listed in any section is listed; "in no listing" needs every section that can
-express the value; a section that cannot is `n/a`. Requests go out with
+express the value; a section that cannot is `n/a`, which includes a value the
+source refuses (OTX's 400 on an unparsable name or a private address,
+ThreatFox's `illegal_search_term`). Requests go out with
 `urllib`, never through `graph_store`'s cache (a check answered from the cache
 would repeat T). `entries` reads a seed's ThreatFox entry by id (`ioc` query)
 and searches its value back, wildcard and `exact_match`, so the positive

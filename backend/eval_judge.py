@@ -29,7 +29,8 @@ the IP. A claim is listed by an entry whose indicator is the claim itself.
 
 Merge rule, as in judge v1: listed in any section is listed; "in no listing"
 needs every section that can express the value to have answered; a section
-that cannot express it (an imphash for MalwareBazaar) is ``n/a``; a value no
+that cannot express it (an imphash for MalwareBazaar, a value the source itself
+refuses as a search term) is ``n/a``; a value no
 section can express is unjudgeable. Only OTX whitelists (``validation`` /
 ``false_positive``).
 
@@ -65,8 +66,15 @@ UNJUDGEABLE = "no exact lookup"
 # or hostname"}``) or a private address (``{"detail": "IP is private."}``). Read on
 # the live API on 2026-12-22. Asking again, or with a key, changes nothing: the
 # November batch was refused at the seal over 161 of them, library and .NET
-# namespace names that the arms had typed ``domain``. Any other 400 stays a failure.
-_OTX_REFUSED_RE = re.compile(r"unable to parse domain or hostname|\bIP is private\b", re.IGNORECASE)
+# namespace names that the arms had typed ``domain``. A third wording, read on
+# 2026-12-24: ``malformed hostname or domain``. Any other 400 stays a failure.
+_OTX_REFUSED_RE = re.compile(r"unable to parse domain or hostname|malformed hostname or domain"
+                             r"|\bIP is private\b", re.IGNORECASE)
+# ThreatFox's own word for a term its ``search_ioc`` does not accept (HTTP 200,
+# this ``query_status``). Read on production on 2026-12-24 for ``t.co``, ``x.com``
+# and ``is.gd``: real domains, refused on every call. The rule is the answer's
+# status, never the value or its length; any other status stays a failure.
+_THREATFOX_REFUSED = "illegal_search_term"
 MAX_CLAIMS_PER_REQUEST = 20
 # Between two requests of judge v2. Keyed, OTX allows 10,000 requests an hour;
 # abuse.ch asks for fair use. A quarter second keeps a 20-claim chunk near a minute.
@@ -289,6 +297,8 @@ def threatfox_lookup(ntype: str, value: str, *, key: str, opener=None, retries: 
     status = body.get("query_status") if isinstance(body, dict) else None
     if status == "no_result":
         return _listed([])
+    if status == _THREATFOX_REFUSED:
+        return _na()
     if status != "ok":
         return _error(f"query_status {status!r}")
     return _listed(threatfox_matches(ntype, value, body.get("data")))
