@@ -47,6 +47,20 @@ backend/
                         #   (agent_runner.build_system_prompt)
                         #   swaps agent_name + appends prompt_block — iso-
                         #   functional for CTI. Multi-vertical foundation (Phase 1).
+  citation.py           # Checked citations: a node the agent writes is a fact
+                        #   only if its cited source was queried in THIS
+                        #   investigation AND the value is in that tool's
+                        #   recorded answer (event log; case/defang/IDN/port/
+                        #   URL→host normalised). Else `unverified` lead, out
+                        #   of every export. Tag promotion never verifies;
+                        #   unchecked attribution edges = `unverified:<src>`,
+                        #   dropped from STIX. Seeds = declared; user/import
+                        #   origin is the server's alone (an agent `source`
+                        #   "user"/"import"/"seed" is a lead). An answer that
+                        #   only echoes the agent's query, a truncated source
+                        #   name, an attribution from an answer about another
+                        #   node: none verifies.
+                        #   Locked by tests/test_citation_check.py
   context_pool.py       # The SECOND EPISTEMIC TIER: model parametric memory +
                         #   open-web text. Everything entering through it becomes
                         #   a `lead` node — never a typed IOC — with source=

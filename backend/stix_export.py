@@ -6,6 +6,7 @@ import uuid
 import hashlib
 import re
 from datetime import datetime, timezone
+from . import citation
 from . import graph_store as gs
 from .context_pool import LEAD_NODE_TYPE, is_actionable as _tier_actionable
 
@@ -540,6 +541,8 @@ def build_stix_bundle(nodes, edges, inv, inv_id, tlp: str = "amber") -> dict:
 
     # Convert edges to STIX relationships
     for e in edges:
+        if citation.is_lead_edge(e):
+            continue  # a tag or a failed citation: a lead, never a STIX fact
         src_stix = node_id_map.get(e.get("src"))
         dst_stix = node_id_map.get(e.get("dst"))
         if not src_stix or not dst_stix:
