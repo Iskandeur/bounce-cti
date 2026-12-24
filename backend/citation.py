@@ -38,6 +38,7 @@ Three more ways the agent could make its own value look sourced are closed:
 from __future__ import annotations
 
 import json
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -165,6 +166,19 @@ def needles(type_: str, value: str) -> list[str]:
     return [n for n in out if len(n) >= 3]
 
 
+_IP_FORM = re.compile(r"\d+([._-])\d+\1\d+\1\d+")
+
+
+def _holds(text: str, form: str) -> bool:
+    """Whether ``text`` holds ``form``; an IP must not be part of a longer
+    number ("1.2.3.4" is not in "11.2.3.45")."""
+    if form not in text:
+        return False
+    if not _IP_FORM.fullmatch(form):
+        return True
+    return re.search(r"(?<!\d)" + re.escape(form) + r"(?!\d)", text) is not None
+
+
 def _haystack(text: str) -> str:
     return refang(text.replace("\\/", "/")).lower()
 
@@ -270,7 +284,7 @@ def check_against(results: dict[str, list], type_: str, value: str,
     # The value exists outside the agent's own queries: a seed, a node the
     # server wrote, or an answer to a call whose input did not hold it.
     attested = known or any(
-        any(n in text and n not in args for n in forms)
+        any(_holds(text, n) and not _holds(args, n) for n in forms)
         for entries in results.values() for args, text in map(_entry, entries))
     called, verified_by = [], []
     for s in real:
@@ -278,8 +292,8 @@ def check_against(results: dict[str, list], type_: str, value: str,
         if ops:
             called.append(s)
         for op in ops:
-            if any(any(n in text for n in forms)
-                   and (not about_forms or any(n in text or n in args for n in about_forms))
+            if any(any(_holds(text, n) for n in forms)
+                   and (not about_forms or any(_holds(text, n) or _holds(args, n) for n in about_forms))
                    for args, text in map(_entry, results[op])):
                 verified_by.append(op)
                 break

@@ -197,16 +197,21 @@ def _add_node_impl(type: str, value: str, metadata: dict | None = None,
         stored = gs.get_node_by_id(INV_ID, nid) or {}
         prior = ((stored.get("metadata") or {}).get("citation") or {}).get("status")
         cit = citation.check(INV_ID, type, value, source, tags)
-        if prior in (citation.VERIFIED, citation.DECLARED) and cit["status"] != citation.VERIFIED:
-            pass  # a later, weaker write does not downgrade a checked node
+        stored_tags = stored.get("tags") or []
+        # An import or the user's own addition: written by the server, so no
+        # `citation` key (a stub or a failed node carries `unverified`).
+        by_server = bool(stored) and prior is None and cp.TAG_UNVERIFIED not in stored_tags
+        if cit["status"] == citation.UNVERIFIED and (
+                by_server or prior in (citation.VERIFIED, citation.DECLARED)):
+            pass  # a later, weaker write does not downgrade a checked or server node
         else:
             metadata["citation"] = cit
             if cit["status"] == citation.UNVERIFIED:
                 tags = list(tags or []) + [cp.TAG_UNVERIFIED]
                 confidence = cp.cap_lead_confidence(confidence)
-            lift_unverified = (cit["status"] == citation.VERIFIED
+            lift_unverified = (cit["status"] in (citation.VERIFIED, citation.DECLARED)
                                and (prior == citation.UNVERIFIED
-                                    or "phantom_autostub" in (stored.get("tags") or [])))
+                                    or "phantom_autostub" in stored_tags))
 
     # Auto-tag documented known-bad tool defaults (e.g. Cobalt Strike default
     # cert serial) so the agent doesn't have to recall the fingerprint.
@@ -401,10 +406,12 @@ def add_edge(src_type: str, src_value: str, dst_type: str, dst_value: str,
         pass
     # An attribution is a fact only if the cited source's recorded answer names
     # the actor (backend/citation.py); else it is kept as a lead edge.
+    stub_source = source
     if relation in citation.ATTRIBUTION_RELATIONS:
         cit = citation.check(INV_ID, dst_type, dst_value, source,
                              about=src_value, about_type=src_type)
         if cit["status"] != citation.VERIFIED:
+            stub_source = ""   # a failed attribution backs neither endpoint
             source = citation.UNVERIFIED_EDGE_PREFIX + (source or "")
             confidence = cp.cap_lead_confidence(confidence)
             evidence = f"[unverified: {cit.get('reason', '')}] {evidence or ''}".strip()
@@ -412,20 +419,20 @@ def add_edge(src_type: str, src_value: str, dst_type: str, dst_value: str,
                          relation, evidence=evidence, source=source, confidence=confidence)
     for end in ("src", "dst"):
         if result.get(end):
-            _check_stub(result[end], source)
+            _check_stub(result[end], stub_source)
     return result
 
 
 def _check_stub(node_id: str, source: str) -> None:
     """An endpoint the edge created itself (`phantom_autostub`) gets the check
     of any node, against the source the edge cites: a fact if that source's
-    recorded answer holds it, else it stays an `unverified` lead. A failed
-    attribution (source `unverified:...`) designates no tool, so lifts nothing."""
+    recorded answer holds it (or it is a seed), else it stays an `unverified`
+    lead. The stub keeps its low confidence: an upsert never changes it."""
     stub = gs.get_node_by_id(INV_ID, node_id)
     if not stub or not {"phantom_autostub", cp.TAG_UNVERIFIED} <= set(stub["tags"]):
         return
     cit = citation.check(INV_ID, stub["type"], stub["value"], source)
-    if cit["status"] != citation.VERIFIED:
+    if cit["status"] not in (citation.VERIFIED, citation.DECLARED):
         return
     gs.remove_node_tag(INV_ID, node_id, cp.TAG_UNVERIFIED)
     gs.add_node(INV_ID, stub["type"], stub["value"], metadata={"citation": cit}, source=source)

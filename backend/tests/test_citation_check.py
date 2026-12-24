@@ -154,6 +154,41 @@ def test_a_node_the_server_wrote_is_not_downgraded_by_the_check(gm):
     assert _node("domain", "imported.example")["metadata"]["citation"]["status"] == "verified"
 
 
+def test_an_unsourced_rewrite_does_not_downgrade_a_server_node(gm):
+    from backend import graph_store
+    graph_store.add_node(INV, "domain", "imported.example", source="pdf_import")
+    gm._add_node_impl(type="domain", value="imported.example", source="agent")
+    n = _node("domain", "imported.example")
+    assert "unverified" not in n["tags"] and "citation" not in n["metadata"]
+    assert "imported.example" in _exports()[0]
+
+
+def test_a_tag_promotion_does_not_downgrade_an_imported_actor(gm):
+    from backend import graph_store
+    from backend.mcp_servers.graph_mcp import actor_handle_for_tag
+    actor = actor_handle_for_tag("muddywater")
+    assert actor
+    graph_store.add_node(INV, "threat_actor", actor, source="import")
+    gm._add_node_impl(type="domain", value="bank.example", source="agent", tags=["muddywater"])
+    assert "unverified" not in _node("threat_actor", actor)["tags"]
+
+
+@pytest.mark.parametrize("then_add", [False, True])
+def test_an_edge_written_before_the_seed_does_not_hide_the_seed(gm, then_add):
+    gm.add_edge("domain", "bank.example", "ip", "198.51.100.77", "resolves_to", source="dns")
+    if then_add:
+        gm._add_node_impl(type="domain", value="bank.example", source="agent", tags=["seed"])
+    n = _node("domain", "bank.example")
+    assert "unverified" not in n["tags"]
+    assert n["metadata"]["citation"]["status"] == "declared"
+
+
+def test_an_ip_inside_a_longer_number_is_not_that_ip():
+    answers = {"dns_resolve": [{"input": "", "text": "11.2.3.45, x_11_2_3_45.exe"}]}
+    assert citation.check_against(answers, "ip", "1.2.3.4", "dns")["status"] == "unverified"
+    assert citation.check_against(answers, "ip", "11.2.3.45", "dns")["status"] == "verified"
+
+
 def test_an_echo_of_the_agents_own_query_does_not_verify(gm):
     """A lookup that answers with its own query ("not found: x") proves
     nothing about x: an invented value queried once is still a lead."""
@@ -287,7 +322,7 @@ def test_a_failed_attribution_does_not_lift_the_actor_stub(gm):
     # The answer names the actor, but not the node attributed.
     _tool_call("mcp__cti__threatfox_search", {"q": "other.example"}, {"actor": "Some Group"}, "s4")
     gm.add_edge("domain", "c2.example", "threat_actor", "Some Group", "attributed_to",
-                source="threatfox")
+                source="virustotal,threatfox")
     assert "unverified" in _node("threat_actor", "Some Group")["tags"]
     assert "unverified" in _node("domain", "c2.example")["tags"]
 
