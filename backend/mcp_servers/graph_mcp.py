@@ -5,6 +5,7 @@ Investigation id is read from env BOUNCE_INV_ID (set by backend when spawning cl
 import os
 from typing import Optional
 from mcp.server.fastmcp import FastMCP
+from .. import citation
 from .. import context_pool as cp
 from .. import graph_store as gs
 from .. import key_pool
@@ -183,15 +184,47 @@ def _add_node_impl(type: str, value: str, metadata: dict | None = None,
             # promote it to exactly that type once a primary source confirms it.
             metadata.setdefault("proposed_type", original_type)
 
+    # ── Checked citation (backend/citation.py) ──────────────────────────────
+    # The cited source must have been queried in THIS investigation and its
+    # recorded answer must contain the value; else the node is a lead
+    # (`unverified`: out of every export), never a fact. Only the server
+    # writes metadata.citation.
+    metadata = dict(metadata or {})
+    metadata.pop("citation", None)
+    lift_unverified = False
+    if type != cp.LEAD_NODE_TYPE:
+        nid = gs._node_id(INV_ID, gs.canonical_node_type(type, value, metadata), value)
+        stored = gs.get_node_by_id(INV_ID, nid) or {}
+        prior = ((stored.get("metadata") or {}).get("citation") or {}).get("status")
+        cit = citation.check(INV_ID, type, value, source, tags)
+        stored_tags = stored.get("tags") or []
+        # An import or the user's own addition: written by the server, so no
+        # `citation` key (a stub or a failed node carries `unverified`).
+        by_server = bool(stored) and prior is None and cp.TAG_UNVERIFIED not in stored_tags
+        if cit["status"] == citation.UNVERIFIED and (
+                by_server or prior in (citation.VERIFIED, citation.DECLARED)):
+            pass  # a later, weaker write does not downgrade a checked or server node
+        else:
+            metadata["citation"] = cit
+            if cit["status"] == citation.UNVERIFIED:
+                tags = list(tags or []) + [cp.TAG_UNVERIFIED]
+                confidence = cp.cap_lead_confidence(confidence)
+            lift_unverified = (cit["status"] in (citation.VERIFIED, citation.DECLARED)
+                               and (prior == citation.UNVERIFIED
+                                    or "phantom_autostub" in stored_tags))
+
     # Auto-tag documented known-bad tool defaults (e.g. Cobalt Strike default
     # cert serial) so the agent doesn't have to recall the fingerprint.
     kb = known_bad_marker(type, value)
     if kb:
         tag, note = kb
         tags = list(set((tags or []) + [tag]))
-        metadata = dict(metadata or {})
         metadata.setdefault("known_bad_marker", note)
-    return _add_node_rest(type, value, metadata, confidence, source, tags)
+    result = _add_node_rest(type, value, metadata, confidence, source, tags)
+    if lift_unverified and result.get("id"):
+        # Unverified only because the citation had failed: a source now has it.
+        gs.remove_node_tag(INV_ID, result["id"], cp.TAG_UNVERIFIED)
+    return result
 
 
 @mcp.tool()
@@ -234,7 +267,11 @@ def add_node(type: str, value: str, metadata: dict | None = None,
     value: the node identifier (e.g. the domain string)
     metadata: free-form dict (whois, geo, ports, etc.)
     confidence: 0..1
-    source: name of the source ("crtsh", "vt", "agent", ...)
+    source: name of the source tool whose answer contains this value ("crtsh",
+            "virustotal", "rdap,dns", ...). Checked by the server: if that
+            source was not queried in this investigation, or its answer does
+            not contain the value, the node is kept as an `unverified` lead
+            (out of every export). "agent" is not a source.
     tags: list of semantic tags (e.g. ["cdn", "parking"])
 
     Side effect: pivots applicable to this node type are auto-enqueued in
@@ -305,15 +342,18 @@ def _add_node_rest(type: str, value: str, metadata: dict | None,
         actor = actor_handle_for_tag(t)
         if not actor:
             continue
-        gs.add_node(INV_ID, "threat_actor", actor,
-                    metadata={"promoted_from_tag": t,
-                              "evidence": f"tag '{t}' on {type}:{value}",
-                              "source": "tag_promotion"},
-                    confidence=min(confidence, 0.7), source="tag_promotion",
-                    tags=["attribution"])
+        # A tag the agent wrote is not evidence: the promoted node goes through
+        # the citation check (tag_promotion never verifies, so it stays a lead
+        # unless a source already ratified it) and the edge is a lead too.
+        _add_node_impl("threat_actor", actor,
+                       metadata={"promoted_from_tag": t,
+                                 "evidence": f"tag '{t}' on {type}:{value}",
+                                 "source": "tag_promotion"},
+                       confidence=min(confidence, 0.7), source="tag_promotion",
+                       tags=["attribution"])
         gs.add_edge(INV_ID, type, value, "threat_actor", actor,
                     "attributed_to", evidence=f"tag '{t}'", source="tag_promotion",
-                    confidence=min(confidence, 0.7))
+                    confidence=min(confidence, cp.LEAD_CONFIDENCE_CAP))
         promoted.append(actor)
     if promoted:
         result["threat_actors_promoted"] = promoted
@@ -326,15 +366,18 @@ def _add_node_rest(type: str, value: str, metadata: dict | None,
         kit = kit_handle_for_tag(t)
         if not kit:
             continue
-        gs.add_node(INV_ID, "phishing_kit", kit,
-                    metadata={"promoted_from_tag": t,
-                              "evidence": f"tag '{t}' on {type}:{value}",
-                              "source": "tag_promotion"},
-                    confidence=min(confidence, 0.7), source="tag_promotion",
-                    tags=["attribution"])
+        # A tag the agent wrote is not evidence: the promoted node goes through
+        # the citation check (tag_promotion never verifies, so it stays a lead
+        # unless a source already ratified it) and the edge is a lead too.
+        _add_node_impl("phishing_kit", kit,
+                       metadata={"promoted_from_tag": t,
+                                 "evidence": f"tag '{t}' on {type}:{value}",
+                                 "source": "tag_promotion"},
+                       confidence=min(confidence, 0.7), source="tag_promotion",
+                       tags=["attribution"])
         gs.add_edge(INV_ID, type, value, "phishing_kit", kit,
                     "uses_kit", evidence=f"tag '{t}'", source="tag_promotion",
-                    confidence=min(confidence, 0.7))
+                    confidence=min(confidence, cp.LEAD_CONFIDENCE_CAP))
         kits_promoted.append(kit)
     if kits_promoted:
         result["phishing_kits_promoted"] = kits_promoted
@@ -361,8 +404,38 @@ def add_edge(src_type: str, src_value: str, dst_type: str, dst_value: str,
                     "note": f"relation '{relation}' is CTI-only; not added in the dd vertical"}
     except Exception:
         pass
-    return gs.add_edge(INV_ID, src_type, src_value, dst_type, dst_value,
-                       relation, evidence=evidence, source=source, confidence=confidence)
+    # An attribution is a fact only if the cited source's recorded answer names
+    # the actor (backend/citation.py); else it is kept as a lead edge.
+    stub_source = source
+    if relation in citation.ATTRIBUTION_RELATIONS:
+        cit = citation.check(INV_ID, dst_type, dst_value, source,
+                             about=src_value, about_type=src_type)
+        if cit["status"] != citation.VERIFIED:
+            stub_source = ""   # a failed attribution backs neither endpoint
+            source = citation.UNVERIFIED_EDGE_PREFIX + (source or "")
+            confidence = cp.cap_lead_confidence(confidence)
+            evidence = f"[unverified: {cit.get('reason', '')}] {evidence or ''}".strip()
+    result = gs.add_edge(INV_ID, src_type, src_value, dst_type, dst_value,
+                         relation, evidence=evidence, source=source, confidence=confidence)
+    for end in ("src", "dst"):
+        if result.get(end):
+            _check_stub(result[end], stub_source)
+    return result
+
+
+def _check_stub(node_id: str, source: str) -> None:
+    """An endpoint the edge created itself (`phantom_autostub`) gets the check
+    of any node, against the source the edge cites: a fact if that source's
+    recorded answer holds it (or it is a seed), else it stays an `unverified`
+    lead. The stub keeps its low confidence: an upsert never changes it."""
+    stub = gs.get_node_by_id(INV_ID, node_id)
+    if not stub or not {"phantom_autostub", cp.TAG_UNVERIFIED} <= set(stub["tags"]):
+        return
+    cit = citation.check(INV_ID, stub["type"], stub["value"], source)
+    if cit["status"] not in (citation.VERIFIED, citation.DECLARED):
+        return
+    gs.remove_node_tag(INV_ID, node_id, cp.TAG_UNVERIFIED)
+    gs.add_node(INV_ID, stub["type"], stub["value"], metadata={"citation": cit}, source=source)
 
 
 @mcp.tool()

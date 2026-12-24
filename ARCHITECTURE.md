@@ -924,6 +924,40 @@ Conformance contract enforced by the pure builder (locked by
   `object_refs: [identity]`, which STIX requires to be non-empty), so a bundle
   where everything was excluded still says so instead of arriving silently empty.
 
+### `backend/citation.py`
+**Checked citations.** The `source` of `add_node` / `add_edge` is written by the
+model; the server no longer takes it on trust. In `graph_mcp`, a node is a fact
+only if (a) a tool of the cited source was called in **this** investigation and
+(b) the value appears in that tool's answer as recorded in the event log
+(`agent_user` tool results), after normalisation (case, defang, IDN both ways,
+`host:port` → host, URL → host, abuse.ch dashed tag form, an IP with `_` in a file name, `AS` prefix, a
+2-letter country code as a JSON token). Otherwise it is kept as a lead: tag
+`unverified` (so `is_actionable` keeps it out of the blocklist, detection,
+takedown and STIX, and dossiers / PDF list it under the leads heading),
+confidence ≤ 0.35, and `metadata.citation` (written by the server only) says
+why. A later checked write lifts it; a later weaker write does not downgrade a
+checked node. Tag promotion (`tag_promotion`) never verifies: the promoted
+`threat_actor` / `phishing_kit` node is a lead unless a source already ratified
+it, and its edge is a lead edge (≤ 0.35). An attribution edge (`attributed_to`,
+`operated_by`, `uses_kit`, `related_actor`) whose cited source's answer does not
+name the actor is stored with source `unverified:<source>`; STIX drops lead
+edges (`is_lead_edge`), and a checked attribution replaces a lead edge on
+upsert. An endpoint an edge creates itself (auto-stub) gets the same check
+against the source the edge cites, and is `unverified` until a source has it. The seeds are
+`declared`; `report` nodes are not checked. Only the server records an origin
+that is not a source answer: what the user adds and what an import brings is
+written by the server (`graph_store.add_node`, no `citation` key), and a
+`source` the agent writes as `user` / `analyst` / `import` / `pdf_import` /
+`sample_import` / `seed` is no citation (lead). Three more bypasses are closed:
+an **echo** (a value that appears only in answers to calls whose input held it,
+"not found: x", verifies nothing unless it is a seed, a node the server wrote,
+or in some answer to another query); a **truncated source name** (a cited name
+designates a tool whole or as the prefix before `_`: `virustotal` →
+`virustotal_domain`, never `c` or `web`); an **attribution read in an answer
+about something else** (the answer naming the actor must also hold the
+attributed node, in its call or its text). Locked by
+`tests/test_citation_check.py`, one test per bypass.
+
 ### `backend/context_pool.py`
 The **second epistemic tier**. The ~90 source tools return *observations*; this
 module governs the two weaker inputs — the agent's **parametric memory** and
