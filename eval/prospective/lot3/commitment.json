@@ -1,0 +1,28 @@
+{
+  "batch": "lot3",
+  "claims_per_arm": {
+    "bounce": 147,
+    "pivot-1": 698,
+    "web": 49
+  },
+  "due_at": "2027-01-07T05:45:53Z",
+  "horizon_days": 14,
+  "judge": "otx+abusech/2",
+  "lookups_failed_at_t": 0,
+  "manifest_sha256": "78a6c9bea2045e0bb31ce085c7261b0e9d2cd3d39b8495418d6cbdffd7cc96e6",
+  "max_failed_accepted": 0,
+  "runs": {
+    "first_started_at": "2026-12-24T02:10:14Z",
+    "last_started_at": "2026-12-24T05:45:39Z",
+    "max_hours_after_first_seen": 8.2,
+    "unstamped_arms": []
+  },
+  "sealed_at": "2026-12-24T05:45:53Z",
+  "secondary_due_at": "2027-01-23T05:45:53Z",
+  "secondary_horizon_days": 30,
+  "seeds": 6,
+  "seeds_dropped": [],
+  "seeds_late_at_t": 0,
+  "unjudgeable": 0,
+  "version": 1
+}
