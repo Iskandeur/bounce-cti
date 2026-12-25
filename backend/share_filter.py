@@ -94,20 +94,26 @@ def _without_chat_runs(events: list[dict]) -> list[dict]:
 
     A run is one CLI session. A session first seen while such a run is open
     belongs to it, including a message logged just after a stop. A run ends on
-    its own `agent_exit`, or on any final status (a halted run logs no exit)."""
-    out, open_runs = [], 0
+    its own `agent_exit`, or on any final status (a halted run logs no exit);
+    after such a halt, an unknown session still counts as the chat's until
+    another run starts."""
+    out, open_runs, halted = [], 0, False
     owner: dict[str, bool] = {}  # session id → is it a chat session
     for e in events:
         kind = e.get("kind")
+        if kind == "agent_starting":
+            halted = False
         if kind == "agent_starting" and _msg(e).get("phase") == CHAT_PHASE:
             open_runs += 1
         elif kind == "agent_exit" and _msg(e).get("phase") == CHAT_PHASE:
             open_runs = max(0, open_runs - 1)
         elif kind == "status_change" and (e.get("status") or _msg(e).get("status")) != "running":
+            halted = halted or open_runs > 0
             open_runs = 0
         elif kind == "agent_assistant":
             session = _msg(e).get("session_id")
-            in_chat = owner.setdefault(session, open_runs > 0) if session else open_runs > 0
+            in_run = open_runs > 0 or halted
+            in_chat = owner.setdefault(session, in_run) if session else in_run
             if in_chat:
                 continue
         out.append(e)

@@ -128,3 +128,15 @@ def test_an_import_follows_the_sections(gs, inv, mode, off, absent, present):
     assert "example.com" in text
     assert not [m for m in absent if m in text.replace('"sections"', "")]
     assert all(m in text for m in present)
+
+
+def test_a_chat_message_logged_after_a_halt_stays_out():
+    from backend.share_filter import _without_chat_runs
+
+    def said(session):
+        return {"kind": "agent_assistant", "msg": {"session_id": session, "message": {"content": []}}}
+    chat = {"kind": "agent_starting", "msg": {"phase": "custom_prompt"}}
+    halt = {"kind": "status_change", "status": "stopped"}
+    main = {"kind": "agent_starting", "msg": {"phase": "main"}}
+    kept = _without_chat_runs([chat, halt, said("late"), main, said("next")])
+    assert [e["msg"]["session_id"] for e in kept if e["kind"] == "agent_assistant"] == ["next"]

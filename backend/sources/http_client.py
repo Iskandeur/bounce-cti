@@ -115,7 +115,8 @@ async def _read_body(r: httpx.Response, limit: int) -> tuple[bytes, bool]:
         if len(out) > limit or received > limit:
             return bytes(out[:limit]), True
         if inflate is not None and inflate.eof:
-            break
+            # A second gzip member is not read: say so.
+            return bytes(out), bool(inflate.unused_data)
     return bytes(out), False
 
 

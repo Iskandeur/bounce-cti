@@ -203,6 +203,8 @@ def is_rate_limited(ip: str) -> bool:
         if dq is None:
             return False
         _drop_old(dq, RL_WINDOW_S, time.time())
+        if not dq:
+            del _failed_attempts[client_key(ip)]
         return len(dq) >= RL_MAX
 
 
@@ -216,16 +218,16 @@ def is_globally_limited() -> bool:
 def _record_failure(ip: str):
     now, key = time.time(), client_key(ip)
     with _rl_lock:
-        if key not in _failed_attempts and len(_failed_attempts) >= RL_MAX_CLIENTS:
-            for k in [k for k, dq in _failed_attempts.items() if dq[-1] < now - RL_WINDOW_S]:
-                del _failed_attempts[k]
-            while len(_failed_attempts) >= RL_MAX_CLIENTS:
-                del _failed_attempts[next(iter(_failed_attempts))]
-        _failed_attempts.setdefault(key, deque(maxlen=RL_MAX)).append(now)
         _drop_old(_all_failures, GLOBAL_RL_WINDOW_S, now)
         _all_failures.append(now)
         while len(_all_failures) > global_failure_limit():
             _all_failures.popleft()
+        if key not in _failed_attempts and len(_failed_attempts) >= RL_MAX_CLIENTS:
+            for k in [k for k, dq in _failed_attempts.items() if not dq or dq[-1] < now - RL_WINDOW_S]:
+                del _failed_attempts[k]
+            while len(_failed_attempts) >= RL_MAX_CLIENTS:
+                del _failed_attempts[next(iter(_failed_attempts))]
+        _failed_attempts.setdefault(key, deque(maxlen=RL_MAX)).append(now)
 
 
 def verify_pin(pin: str, ip: str) -> Optional[int]:

@@ -118,6 +118,22 @@ def test_the_counters_stay_small(app, monkeypatch):
     assert len(auth._all_failures) == 50
 
 
+def test_an_expired_client_does_not_break_the_counters(app, monkeypatch):
+    from backend import auth
+    monkeypatch.setattr(auth, "RL_MAX_CLIENTS", 3)
+    now = [1_000_000.0]
+    monkeypatch.setattr(auth.time, "time", lambda: now[0])
+    for i in range(3):
+        auth.verify_pin("nope", f"198.51.100.{i}")
+    now[0] += auth.RL_WINDOW_S + 1
+    assert not auth.is_rate_limited("198.51.100.0")
+    assert "198.51.100.0" not in auth._failed_attempts
+    auth._failed_attempts["198.51.100.0"] = auth.deque()  # even if one is left empty
+    for _ in range(auth.RL_MAX):
+        assert auth.verify_pin("nope", "203.0.113.9") is None
+    assert auth.is_rate_limited("203.0.113.9")
+
+
 # ── admin code ─────────────────────────────────────────────────────────────
 
 def users():
