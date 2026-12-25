@@ -143,7 +143,7 @@ def test_a_refused_model_stops_the_run_after_one_phase(tmp_path, db, monkeypatch
     status = [p for k, p in events if k == "status_change"][-1]
     assert status["status"] == "error: model"
     # Actionable: which model, which CLI version is needed, what to do.
-    assert "claude-opus-5" in status["error_message"]
+    assert "claude-opus-5-6" in status["error_message"]
     assert "2.1.280" in status["error_message"]
     assert "update the claude CLI" in status["error_message"]
     assert "another model" in status["error_message"]
@@ -176,7 +176,8 @@ def test_a_stale_refusal_does_not_fail_the_next_run(tmp_path, db, monkeypatch):
 # ── What the spawn is asked for ──────────────────────────────────────────────
 
 @pytest.mark.parametrize("alias, cli_id", [
-    ("opus", "claude-opus-5"), ("sonnet", "claude-sonnet-5-5"), ("haiku", "claude-haiku-5-5"),
+    ("opus", "claude-opus-5-6"), ("sonnet", "claude-sonnet-5-6"), ("haiku", "claude-haiku-5-5"),
+    ("fable", "claude-fable-5-2"), ("opus-5", "claude-opus-5"),
     ("opus-4.7", "claude-opus-4-7"),
 ])
 def test_the_spawn_gets_the_pinned_id_not_the_tier_name(tmp_path, db, monkeypatch, alias, cli_id):

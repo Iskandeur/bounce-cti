@@ -3,14 +3,18 @@ import Icon from './components/Icon.jsx'
 import { pressable } from './lib/pressable.js'
 
 const MODEL_LABELS = {
-  sonnet: 'Sonnet (current: 5.5)',
-  opus: 'Opus (current: 5)',
-  haiku: 'Haiku (current: 5.5)',
-  'sonnet-5': 'Sonnet 5',
-  'opus-5': 'Opus 5',
-  'fable-5': 'Fable 5',
-  'opus-4.8': 'Opus 4.8',
-  'opus-4.7': 'Opus 4.7',
+  sonnet: 'Sonnet 5.6 (current)',
+  opus: 'Opus 5.6 (current)',
+  haiku: 'Haiku 5.5 (current)',
+  fable: 'Fable 5.2 (current)',
+  'opus-5.6': 'Opus 5.6 (pinned)',
+  'sonnet-5.6': 'Sonnet 5.6 (pinned)',
+  'fable-5.2': 'Fable 5.2 (pinned)',
+  'sonnet-5': 'Sonnet 5 (older)',
+  'opus-5': 'Opus 5 (older)',
+  'fable-5': 'Fable 5 (older)',
+  'opus-4.8': 'Opus 4.8 (older)',
+  'opus-4.7': 'Opus 4.7 (older)',
 }
 
 function fmtDate(ts) {

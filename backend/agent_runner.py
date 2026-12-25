@@ -24,24 +24,26 @@ _VALID_EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 
 # Map every model alias the API accepts (main.ALLOWED_MODELS) to the exact CLI
 # model id. The bare tier names are pinned too: left to the CLI's own aliasing
-# they followed the age of the CLI installed on the host, not their "latest"
-# label. Read from the production event log on 2026-10-23, CLI 2.1.149 ran
-# "opus" as claude-opus-4-7, "sonnet" as claude-sonnet-4-6 and "haiku" as
-# claude-haiku-4-5. A tier alias points at the newest model of its tier that
-# the production CLI runs: 2.1.149 refuses claude-opus-5-5 ("version 2.1.280
-# or newer is required"), so "opus" stays on claude-opus-5 until the host CLI
-# is updated. A model newer than the CLI fails the run as `error: model`
-# (_detect_model_unsupported). backend/tests/test_model_lists_in_sync.py keeps
-# this table, the API list and both UI lists in step.
+# they followed the age of the CLI installed on the host, not their label (on
+# 2026-10-23, CLI 2.1.149 ran "opus" as claude-opus-4-7). A tier alias points
+# at the newest model of its tier that the production CLI runs: on 2026-12-25,
+# CLI 2.1.358 answered on all four ids below. A model newer than the CLI fails
+# the run as `error: model` (_detect_model_unsupported).
+# backend/tests/test_model_lists_in_sync.py keeps this table, the API list and
+# both UI lists in step.
 _MODEL_ALIASES = {
-    "sonnet": "claude-sonnet-5-5",
-    "opus": "claude-opus-5",
+    "sonnet": "claude-sonnet-5-6",
+    "opus": "claude-opus-5-6",
     "haiku": "claude-haiku-5-5",
+    "fable": "claude-fable-5-2",
+    "opus-5.6": "claude-opus-5-6",
+    "sonnet-5.6": "claude-sonnet-5-6",
+    "fable-5.2": "claude-fable-5-2",
     "sonnet-5": "claude-sonnet-5",
     "opus-5": "claude-opus-5",
     "fable-5": "claude-fable-5",
-    "opus-4.7": "claude-opus-4-7",
     "opus-4.8": "claude-opus-4-8",
+    "opus-4.7": "claude-opus-4-7",
 }
 
 

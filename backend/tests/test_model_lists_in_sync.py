@@ -12,9 +12,9 @@ form but not the API is offered and then refused with a 400; a pinned alias
 (``opus-5``) missing from _MODEL_ALIASES reaches the CLI as a bare string it
 does not know. Nothing failed loudly on any of these before this test.
 
-The tier names (``sonnet``/``opus``/``haiku``) are pinned as well since
+The tier names (``sonnet``/``opus``/``haiku``/``fable``) are pinned as well since
 2026-10-23: left to the CLI's own aliasing they ran claude-sonnet-4-6,
-claude-opus-4-7 and claude-haiku-4-5 in production (CLI 2.1.149) under a
+claude-opus-4-7 and claude-haiku-4-5 in production (CLI 2.1.149 then) under a
 "latest" label. Their labels now name the version they run, and a test below
 fails when the table and the labels part ways.
 
@@ -26,7 +26,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TIER_ALIASES = {"sonnet", "opus", "haiku"}  # "current" of each tier, pinned like the rest
+TIER_ALIASES = {"sonnet", "opus", "haiku", "fable"}  # "current" of each tier, pinned like the rest
 
 
 def _literal(path: Path, name: str):
@@ -95,11 +95,35 @@ def test_tier_labels_name_the_version_they_run():
         version = re.escape(_version_label(MODEL_ALIASES[tier]))
         option = re.search(rf'<option value="{tier}">([^<]+)</option>', app)
         assert option, tier
-        assert re.search(rf"current: {version}(?![.\d])", option.group(1)), option.group(1)
+        assert re.search(rf"^{tier.capitalize()} {version} \(current\b", option.group(1)), option.group(1)
         assert "latest" not in option.group(1).lower(), option.group(1)
         label = re.search(rf"^\s*{tier}: '([^']+)'", admin, re.M)
         assert label, tier
-        assert re.search(rf"current: {version}(?![.\d])", label.group(1)), label.group(1)
+        assert re.search(rf"^{tier.capitalize()} {version} \(current\b", label.group(1)), label.group(1)
+
+
+def test_every_label_starts_with_the_exact_version_it_runs():
+    app = FORM.read_text(encoding="utf-8")
+    admin = (ROOT / "frontend" / "src" / "AdminPanel.jsx").read_text(encoding="utf-8")
+    for alias, model_id in MODEL_ALIASES.items():
+        name = f"{_tier_and_version(model_id)[0].capitalize()} {_version_label(model_id)} ("
+        assert f'<option value="{alias}">{name}' in app, alias
+        assert re.search(rf"^\s*'?{re.escape(alias)}'?: '{re.escape(name)}", admin, re.M), alias
+
+
+def test_the_form_lists_models_in_the_api_order_older_ones_last():
+    """The admin panel follows ALLOWED_MODELS; the form is written by hand."""
+    assert _app_options(r'<option value="([^"]+)">[^<]+\((?:current|pinned|older)') == ALLOWED_MODELS
+    older = [bool(re.search(rf'<option value="{re.escape(a)}">[^<]+\(older', FORM.read_text(encoding="utf-8")))
+             for a in ALLOWED_MODELS]
+    assert older == sorted(older), "an older model is listed before a recent one"
+
+
+def test_aliases_stored_in_the_database_stay_accepted():
+    """Investigations and per-user whitelists store aliases: dropping one turns
+    an old row into the default model, or a whitelist entry into nothing."""
+    assert {"sonnet", "opus", "haiku", "sonnet-5", "opus-5", "fable-5",
+            "opus-4.8", "opus-4.7"} <= set(ALLOWED_MODELS)
 
 
 def test_new_investigation_form_offers_exactly_the_allowed_models():

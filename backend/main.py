@@ -35,17 +35,22 @@ app.add_middleware(CORSMiddleware, allow_origins=[], allow_methods=["*"], allow_
 
 
 # Model aliases an analyst can pick. Every entry maps to an exact model id in
-# agent_runner._MODEL_ALIASES. The bare tier names ("sonnet"/"opus"/"haiku")
-# are the current model of their tier, pinned there to the newest one the
-# production claude CLI can run (the CLI's own aliasing followed its age, not
-# the label); the versioned entries never move.
-# "fable-5" (Claude Fable 5, the top capability tier) ships safety classifiers
-# aimed at offensive-cyber content — malware-heavy investigations may hit
-# refusals on it, so prefer "opus-5" when that matters.
+# agent_runner._MODEL_ALIASES. The bare tier names ("sonnet"/"opus"/"haiku"/
+# "fable") are the current model of their tier, pinned there to the newest one
+# the production claude CLI can run (the CLI's own aliasing followed its age,
+# not the label); the versioned entries never move. The order is the one the UI
+# shows: current first, older generations last. A per-user whitelist stores
+# these aliases, so an account limited to "opus" follows the tier, and an old
+# alias must stay accepted as long as a row may name it.
+# The Fable tier (top capability) ships safety classifiers aimed at
+# offensive-cyber content, so malware-heavy investigations may hit refusals on
+# it; the 5.6 models carry cyber classifiers too. "opus-4.8" is the model
+# Anthropic falls back to on a cyber refusal.
 ALLOWED_MODELS = [
-    "sonnet", "opus", "haiku",        # current of each tier (pinned, moves with the code)
-    "sonnet-5", "opus-5", "fable-5",  # Claude 5 family (pinned)
-    "opus-4.8", "opus-4.7",           # previous Opus generations (pinned)
+    "sonnet", "opus", "haiku", "fable",      # current of each tier (pinned, moves with the code)
+    "opus-5.6", "sonnet-5.6", "fable-5.2",   # the same generation, frozen
+    "sonnet-5", "opus-5", "fable-5",         # older: first Claude 5 models
+    "opus-4.8", "opus-4.7",                  # older: Opus 4
 ]
 DEFAULT_MODEL = "opus"
 

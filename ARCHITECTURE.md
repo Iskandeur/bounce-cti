@@ -214,9 +214,10 @@ Spawns `claude -p` (Claude Code headless) with:
 - Configurable `--model`: every alias maps to an exact model id in
   `agent_runner._MODEL_ALIASES`. The bare tier aliases are the current model
   of their tier, pinned to the newest one the production CLI runs (`sonnet` →
-  `claude-sonnet-5-5`, `opus` → `claude-opus-5`, `haiku` → `claude-haiku-5-5`;
-  `claude-opus-5-5` needs CLI ≥ 2.1.280); the versioned aliases never move —
-  `sonnet-5` / `opus-5` / `fable-5` (Claude 5 family → `claude-sonnet-5` /
+  `claude-sonnet-5-6`, `opus` → `claude-opus-5-6`, `haiku` → `claude-haiku-5-5`,
+  `fable` → `claude-fable-5-2`; checked on CLI 2.1.358, 2026-12-25); the
+  versioned aliases never move — `opus-5.6` / `sonnet-5.6` / `fable-5.2`, then
+  the older `sonnet-5` / `opus-5` / `fable-5` (→ `claude-sonnet-5` /
   `claude-opus-5` / `claude-fable-5`) and `opus-4.8` / `opus-4.7`
   (→ `claude-opus-4-8` / `claude-opus-4-7`). A model the host CLI refuses
   ends the run after one phase as `error: model` (`_detect_model_unsupported`)
