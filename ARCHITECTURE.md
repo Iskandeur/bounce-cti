@@ -182,6 +182,7 @@ FastAPI app. All `/api/*` and `/ws/*` are gated by a session cookie except
 - `DELETE /api/shares/{token}`
 - `POST   /api/shares/{token}/revoke`
 - `GET    /api/share/{token}` — **public** (no auth) — filtered investigation payload
+  (`backend/share_filter.py` applies the sections to the graph, the timeline and the import)
 - `POST   /api/share/{token}/import` — clone the share, or merge it into one of the caller's investigations
 - `GET    /api/investigations/{id}/demo_snapshot?label=…&forbid=…` — owner only —
   the investigation frozen as a static demo snapshot (`backend/demo_snapshot.py`),
@@ -458,12 +459,19 @@ the answer. Rules, all locked by `tests/test_evidence_match.py`:
 ### `backend/auth.py`
 - HMAC-SHA256 of the PIN with a per-deploy secret stored in `data/secret.key`
   (auto-generated on first run, mode `0600`)
-- 6-digit PIN, 30-day session cookie
-- IP-keyed rate limit on `POST /api/auth/login` (5 attempts / 15 min)
+- 6-digit PIN, 30-day session cookie. The admin may have a long code instead
+  (12-128 characters, at least one letter)
+- Two limits on failed `POST /api/auth/login`, in memory: 5 per 15 min per client
+  (exact IPv4, /64 of an IPv6), and `BOUNCE_LOGIN_MAX_FAILURES_PER_HOUR`
+  (default 50) for the server. A success clears neither; open sessions are never
+  concerned; the server-wide limit does not refuse a long code
 - `bootstrap_admin()` runs at FastAPI `startup`: if `ADMIN_PIN` env var is set
-  to a 6-digit PIN, ensures a user with that PIN exists and is flagged
-  `is_admin=1` (idempotent — it'll also re-promote that user if their admin
-  flag was cleared). If `ADMIN_PIN` is unset, it does nothing.
+  to a 6-digit PIN or a long code, that code becomes the admin's (idempotent).
+  When it changed, the admin account keeps its id and its investigations, the
+  old code stops working and the admin's sessions end; any other admin account
+  is demoted and left without a usable code. If `ADMIN_PIN` is unset or
+  malformed, or already the PIN of an ordinary account, nothing changes (the
+  log says why, never the code).
 
 ### `backend/mcp_servers/graph_mcp.py`
 MCP server exposing graph write/read tools + the autonomy engine to the agent:
@@ -583,7 +591,8 @@ One file per source. All async, all cached via `graph_store.cache_get/cache_set`
 
 Existing: `crtsh`, `rdap`, `dns_tools`, `virustotal`, `urlscan`, `onyphe`,
 `shodan`, `otx`, `threatfox`, `wayback`, `ip_api`, `mnemonic`, `abusech`
-(URLhaus + MalwareBazaar), and `http_client` (shared HTTPX client + retry).
+(URLhaus + MalwareBazaar), and `http_client` (shared HTTPX client + retry; `fetch_page` reads a third-party
+page as a stream, bounded in decoded bytes and in total time).
 
 Phase 2 (DOM fingerprinting): `fingerprints` — extracts favicon mmh3 hash
 (Shodan-compat), title SHA1, marketing tracking IDs, form actions, inline
@@ -1419,7 +1428,8 @@ BOUNCE_FIXTURE_CAPTURE=     # 1 = record each investigation's source responses i
 BOUNCE_FIXTURE_DIR=         # replay from this set (e.g. eval/fixtures/case02), network off; dev instance only
 
 CLAUDE_BIN=claude      # path to claude CLI if not in PATH
-ADMIN_PIN=             # optional 6-digit PIN; the matching user is promoted to admin on startup (idempotent). No auto-generation if unset.
+ADMIN_PIN=             # optional admin code: 6 digits, or 12-128 characters with a letter. Applied on every start. No auto-generation if unset.
+BOUNCE_LOGIN_MAX_FAILURES_PER_HOUR=50  # failed sign-ins per hour for the whole server
 ```
 
 ## Development setup
