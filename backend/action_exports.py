@@ -24,11 +24,14 @@ Design constraints:
 """
 from __future__ import annotations
 
+import csv
+import io
 import re
 import time
 from typing import Iterable
 
 from .context_pool import is_actionable as _tier_actionable
+from .stix_export import csv_text
 
 # Defuse tags we never want in actionable output: a node carrying one is real,
 # and too shared or too dead to block or report. Three sources feed the list,
@@ -177,14 +180,12 @@ def render_blocklist(nodes: list[dict], fmt: str,
         return "\n".join(lines) + "\n"
 
     if fmt == "csv":
-        lines = ["type,value"]
-        for ip in ips:
-            lines.append(f"ip,{ip}")
-        for d in domains:
-            lines.append(f"domain,{d}")
-        for u in urls:
-            lines.append(f"url,{u}")
-        return "\n".join(lines) + "\n"
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["type", "value"])
+        for kind, values in (("ip", ips), ("domain", domains), ("url", urls)):
+            writer.writerows([kind, csv_text(v)] for v in values)
+        return buf.getvalue()
 
     raise ValueError(f"unknown blocklist format: {fmt}")
 

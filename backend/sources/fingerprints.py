@@ -26,7 +26,7 @@ import httpx
 import mmh3
 
 from ..graph_store import cache_get, cache_set
-from .http_client import UA
+from .http_client import UA, fetch_page
 
 # ── Regex patterns ────────────────────────────────────────────────────────
 
@@ -182,25 +182,26 @@ def extract_from_html(html: str, base_url: Optional[str] = None,
     }
 
 
-async def fetch_html_and_favicon(url: str, timeout: float = 20.0) -> tuple[str, Optional[bytes], Optional[str]]:
+async def fetch_html_and_favicon(url: str, timeout: float = 20.0) -> tuple[str, Optional[bytes], str, bool]:
     """Fetch the page HTML and (best-effort) the favicon bytes. Returns
-    (html, favicon_bytes_or_None, final_url_after_redirects)."""
+    (html, favicon_bytes_or_None, final_url_after_redirects, html_truncated).
+    Both reads are bounded (http_client.fetch_page)."""
     headers = {"User-Agent": UA}
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True,
-                                  headers=headers, verify=False) as c:
-        r = await c.get(url)
+    async with httpx.AsyncClient(timeout=timeout, headers=headers, verify=False) as c:
+        r = await fetch_page(c, url)
         html = r.text
-        final_url = str(r.url)
+        final_url = r.url
         fav_url = _extract_favicon_url(html, final_url)
         fav_bytes: Optional[bytes] = None
         if fav_url:
             try:
-                rf = await c.get(fav_url)
-                if rf.status_code == 200 and rf.content:
+                rf = await fetch_page(c, fav_url, deadline=timeout)
+                # The hash of a cut icon would match nothing.
+                if rf.status == 200 and rf.content and not rf.truncated:
                     fav_bytes = rf.content
             except Exception:
                 pass
-    return html, fav_bytes, final_url
+    return html, fav_bytes, final_url, r.truncated
 
 
 async def extract_from_url(url: str, ttl: float = 86400) -> dict:
@@ -210,12 +211,14 @@ async def extract_from_url(url: str, ttl: float = 86400) -> dict:
     if cached is not None:
         return cached
     try:
-        html, fav_bytes, final_url = await fetch_html_and_favicon(url)
+        html, fav_bytes, final_url, truncated = await fetch_html_and_favicon(url)
     except Exception as e:
         return {"error": f"fetch failed: {type(e).__name__}: {e}"[:200], "url": url}
     out = extract_from_html(html, base_url=final_url, favicon_bytes=fav_bytes)
     out["url"] = url
     out["final_url"] = final_url
+    if truncated:
+        out["truncated"] = True  # only the start of the page was read
     cache_set(cache_key, out)
     return out
 
@@ -231,15 +234,16 @@ async def extract_from_urlscan(uuid: str, ttl: float = 86400) -> dict:
     dom_url = f"https://urlscan.io/dom/{uuid}/"
     headers = {"User-Agent": UA}
     try:
-        async with httpx.AsyncClient(timeout=30, follow_redirects=True,
-                                      headers=headers) as c:
-            r = await c.get(dom_url)
-            if r.status_code != 200:
-                return {"error": f"urlscan DOM fetch returned {r.status_code}", "uuid": uuid}
+        async with httpx.AsyncClient(timeout=30, headers=headers) as c:
+            r = await fetch_page(c, dom_url)
+            if r.status != 200:
+                return {"error": f"urlscan DOM fetch returned {r.status}", "uuid": uuid}
             html = r.text
     except Exception as e:
         return {"error": f"fetch failed: {type(e).__name__}: {e}"[:200], "uuid": uuid}
     out = extract_from_html(html)
     out["urlscan_uuid"] = uuid
+    if r.truncated:
+        out["truncated"] = True
     cache_set(cache_key, out)
     return out

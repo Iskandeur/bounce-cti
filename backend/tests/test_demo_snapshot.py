@@ -1,7 +1,7 @@
 """Demo snapshots (roadmap J3): one investigation frozen for a static public page.
 
 The promises under test:
-- a share link still returns exactly what it did (share_view was carved out of it);
+- a share link returns its sections, and timeline events cut down to what the viewer reads;
 - a snapshot keeps what the viewer reads and drops agent session ids, token
   usage, local paths, thinking blocks and report chats;
 - the CLI never writes to the source database, refuses a snapshot that holds a
@@ -74,7 +74,7 @@ def _investigation(gs, user_id=1, report_extra=None):
 
 # ── share_view / share links ───────────────────────────────────────────────
 
-def test_a_share_link_returns_what_it_did(db):
+def test_a_share_link_returns_its_sections(db):
     inv = _investigation(db)
     sh = db.create_share(inv, 1, ["graph", "report", "timeline"], label="for a colleague")
     p = db.get_share_payload(sh["token"])
@@ -85,8 +85,8 @@ def test_a_share_link_returns_what_it_did(db):
     assert set(p["investigation"]) == {"id", "seed_type", "seed_value", "status", "created_at", "seeds"}
     report = next(n for n in p["graph"]["nodes"] if n["type"] == "report")
     assert "prompt_history" not in report["metadata"]
-    assert [e["kind"] for e in p["events"]] == ["agent_starting", "agent_assistant", "agent_assistant",
-                                                "status_change", "node_tagged", "agent_exit"]
+    assert [e["kind"] for e in p["events"]] == ["agent_starting", "agent_assistant", "status_change",
+                                                "node_tagged", "agent_exit"]
     db.revoke_share(sh["token"], 1)
     assert db.get_share_payload(sh["token"]) is None
 

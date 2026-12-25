@@ -692,6 +692,17 @@ _CSV_COLUMNS = [
 ]
 
 
+# A spreadsheet reads a cell that starts with one of these as a formula.
+_CSV_FORMULA_START = tuple("=+-@\t\r\n") + ("\uff1d", "\uff0b", "\uff0d", "\uff20")
+
+
+def csv_text(value) -> str:
+    """`value` as a CSV cell a spreadsheet shows as text: an apostrophe goes in
+    front of whatever would start a formula. The rest is unchanged."""
+    text = "" if value is None else str(value)
+    return "'" + text if text.lstrip(" ").startswith(_CSV_FORMULA_START) else text
+
+
 def _csv_iso(epoch) -> str:
     if not epoch:
         return ""
@@ -771,7 +782,7 @@ def generate_csv(inv_id: str) -> str:
             elif h_len == 64:
                 hash_sha256, hash_algo = nvalue, "SHA-256"
 
-        writer.writerow({
+        writer.writerow({k: csv_text(v) for k, v in {
             "stix_type": stix_type,
             "entity_type": entity_type,
             "value": nvalue,
@@ -779,14 +790,14 @@ def generate_csv(inv_id: str) -> str:
             "hash_md5": hash_md5,
             "hash_sha1": hash_sha1,
             "hash_sha256": hash_sha256,
-            "labels": ";".join(str(t) for t in tags),
+            "labels": ";".join(csv_text(t) for t in tags),
             "confidence": "" if conf is None else str(max(0, min(100, int(float(conf) * 100)))),
-            "sources": ";".join(str(s) for s in sources),
+            "sources": ";".join(csv_text(s) for s in sources),
             "description": _csv_description(n),
             "first_seen": _csv_iso(n.get("created_at")),
             "last_seen": _csv_iso(n.get("created_at")),
             "investigation_id": inv_id,
             "investigation_seed": seed_label,
-        })
+        }.items()})
 
     return buf.getvalue()

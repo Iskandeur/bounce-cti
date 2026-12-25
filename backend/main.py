@@ -210,9 +210,10 @@ class LoginReq(BaseModel):
 @app.post("/api/auth/login")
 def auth_login(req: LoginReq, request: Request, response: Response):
     ip = _client_ip(request)
-    if auth.is_rate_limited(ip):
+    try:
+        user_id = auth.sign_in(req.pin, ip)
+    except auth.TooManyAttempts:
         raise HTTPException(status_code=429, detail="too many attempts, try again later")
-    user_id = auth.verify_pin(req.pin, ip)
     if user_id is None:
         raise HTTPException(status_code=401, detail="invalid PIN")
     token = auth.issue_session(user_id)
@@ -301,16 +302,15 @@ def admin_rotate_pin(target_id: int, _: int = Depends(current_admin)):
 
     The leak case: a PIN ends up in a doc, a screenshot or a public repo.
     Deleting the user would work but cascades away everything they own, so
-    rotating is the non-destructive fix. Admins are excluded: their PIN comes
-    from BOUNCE_ADMIN_PIN, and bootstrap_admin() would re-create a second admin
-    from the old value on the next restart."""
+    rotating is the non-destructive fix. Admins are excluded: their code
+    comes from ADMIN_PIN, which bootstrap_admin() applies on every start."""
     target = auth.get_user(target_id)
     if not target:
         raise HTTPException(status_code=404, detail="user not found")
     if target["is_admin"]:
         raise HTTPException(
             status_code=400,
-            detail="admin PIN is set by BOUNCE_ADMIN_PIN; change it there and restart",
+            detail="admin PIN is set by ADMIN_PIN; change it there and restart",
         )
     pin = auth.rotate_pin(target_id)
     return {"id": target_id, "pin": pin}

@@ -16,7 +16,7 @@ from __future__ import annotations
 import httpx
 
 from ..graph_store import cache_get, cache_set
-from .http_client import UA
+from .http_client import TEXT_CHARS, TEXT_READ_BYTES, UA, fetch_page
 
 # (provider_name, fingerprint substring, status_code_hint_or_None)
 # Sourced from https://github.com/EdOverflow/can-i-take-over-xyz — kept
@@ -59,22 +59,22 @@ async def check_host(host: str) -> dict:
     for scheme in ("https", "http"):
         url = f"{scheme}://{host}"
         try:
-            async with httpx.AsyncClient(timeout=15, follow_redirects=False,
-                                          headers={"User-Agent": UA}) as c:
-                r = await c.get(url)
+            async with httpx.AsyncClient(timeout=15, headers={"User-Agent": UA}) as c:
+                r = await fetch_page(c, url, max_bytes=TEXT_READ_BYTES, deadline=15,
+                                     follow_redirects=False)
         except Exception as exc:  # noqa: BLE001
             out["checked"].append({"url": url, "error": str(exc)[:200]})
             continue
-        body_sample = (r.text or "")[:8000]
-        out["checked"].append({"url": url, "status": r.status_code})
+        body_sample = r.text[:TEXT_CHARS]
+        out["checked"].append({"url": url, "status": r.status})
         for provider, marker, status_hint in _FINGERPRINTS:
-            if status_hint is not None and r.status_code != status_hint:
+            if status_hint is not None and r.status != status_hint:
                 continue
             if marker in body_sample:
                 out["vulnerable"] = True
                 out["provider"] = provider
                 out["marker"] = marker
-                out["status"] = r.status_code
+                out["status"] = r.status
                 out["url"] = url
                 cache_set(cache_key, out)
                 return out

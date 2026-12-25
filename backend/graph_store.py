@@ -1400,7 +1400,9 @@ def nodes_added_since(inv_id: str, since_ts: float,
 #   - 'report':   the investigation_summary node (key findings, IOCs, …)
 #   - 'timeline': agent_* events (reasoning, tool calls, status changes)
 #   - 'evidence': raw cached source data is reachable via the shared inv_id
-#   - 'chats':    prompt_history embedded inside the report metadata
+#   - 'chats':    the analyst's prompts and the agent's replies: prompt_history
+#                 in the report metadata, and the prompt runs in the timeline
+# backend/share_filter.py applies them, to the view and to the import alike.
 SHARE_SECTIONS = ("graph", "report", "timeline", "evidence", "chats")
 SHARE_DEFAULTS = ("graph", "report", "timeline", "evidence")  # chats off by default
 
@@ -1498,15 +1500,6 @@ def delete_share(token: str, user_id: int) -> bool:
         return cur.rowcount > 0
 
 
-def _filter_report_metadata(md: dict, sections: list[str]) -> dict:
-    """Strip parts of the report metadata that aren't permitted by the share."""
-    out = dict(md or {})
-    if "chats" not in sections:
-        # prompt_history holds the full back-and-forth with the agent
-        out.pop("prompt_history", None)
-    return out
-
-
 def get_share_payload(token: str) -> Optional[dict]:
     """Public read of a share token. Returns the filtered investigation data,
     or None if the token is invalid / revoked / expired."""
@@ -1547,14 +1540,13 @@ def share_view(inv_id: str, sections: list[str]) -> Optional[dict]:
         return None
     inv = dict(inv_row)
 
+    from . import share_filter
     graph = get_graph(inv_id)
-    # Apply chat filter to the embedded report node, if present.
+    report_ids = {n["id"] for n in graph["nodes"] if share_filter.is_report_type(n.get("type"))}
+    graph["nodes"] = share_filter.visible_nodes(graph["nodes"], sections)
     if "report" not in sections:
-        graph["nodes"] = [n for n in graph["nodes"] if n.get("type") != "report"]
-    elif "chats" not in sections:
-        for n in graph["nodes"]:
-            if n.get("type") == "report":
-                n["metadata"] = _filter_report_metadata(n.get("metadata") or {}, sections)
+        graph["edges"] = [e for e in graph["edges"]
+                          if e["src"] not in report_ids and e["dst"] not in report_ids]
     seeds = get_investigation_seeds(inv_id)
 
     payload = {
@@ -1581,7 +1573,7 @@ def share_view(inv_id: str, sections: list[str]) -> Optional[dict]:
                 "ORDER BY id",
                 (inv_id,),
             ).fetchall()
-        payload["events"] = []
+        events = []
         for r in evs:
             try:
                 p = json.loads(r["payload"])
@@ -1589,7 +1581,9 @@ def share_view(inv_id: str, sections: list[str]) -> Optional[dict]:
                 continue
             p["_id"] = r["id"]
             p["_ts"] = r["created_at"]
-            payload["events"].append(p)
+            events.append(p)
+        # The timeline repeats the report and the chats: same sections there.
+        payload["events"] = share_filter.visible_events(events, sections, report_ids)
     return payload
 
 
@@ -1624,16 +1618,13 @@ def clone_investigation(source_inv_id: str, target_user_id: int,
     )
     set_status(new_inv, "done")
 
+    from . import share_filter
     src_graph = get_graph(source_inv_id)
     id_map: dict[str, str] = {}
     now = time.time()
     with conn() as c:
-        for n in src_graph["nodes"]:
-            if n["type"] == "report" and "report" not in sections:
-                continue
+        for n in share_filter.visible_nodes(src_graph["nodes"], sections):
             md = n.get("metadata") or {}
-            if n["type"] == "report" and "chats" not in sections:
-                md = _filter_report_metadata(md, sections)
             new_id = _node_id(new_inv, n["type"], n["value"])
             id_map[n["id"]] = new_id
             c.execute(
@@ -1695,6 +1686,7 @@ def merge_into_investigation(source_inv_id: str, target_inv_id: str,
     Returns counters so the UI can confirm 'X added, Y merged, Z edges'.
     """
     sections = normalize_sections(sections or list(SHARE_SECTIONS))
+    from . import share_filter
     src = get_graph(source_inv_id)
     tgt = get_graph(target_inv_id)
     target_keys = {(n["type"], (n.get("value") or "").lower()) for n in tgt["nodes"]}
@@ -1709,17 +1701,13 @@ def merge_into_investigation(source_inv_id: str, target_inv_id: str,
     # source_node_id -> (type, value) so we can rewrite edges below.
     id_lookup: dict[str, tuple[str, str]] = {}
 
-    for n in src["nodes"]:
-        if n["type"] == "report":
-            if "report" not in sections:
-                continue
-            if n.get("value") == "investigation_summary" and target_has_report:
-                # Don't clobber the recipient's analysis. They can still
-                # open the share view directly to read the original report.
-                continue
+    for n in share_filter.visible_nodes(src["nodes"], sections):
+        if (n["type"] == "report" and n.get("value") == "investigation_summary"
+                and target_has_report):
+            # Don't clobber the recipient's analysis. They can still
+            # open the share view directly to read the original report.
+            continue
         md = n.get("metadata") or {}
-        if n["type"] == "report" and "chats" not in sections:
-            md = _filter_report_metadata(md, sections)
         key = (n["type"], (n.get("value") or "").lower())
         existed = key in target_keys
         # add_node handles upsert: first call inserts, second merges metadata

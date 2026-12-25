@@ -1054,8 +1054,9 @@ mirrored). Merging a Dependabot PR deploys to production like any other commit.
   copies and the counts still include them. `DEFUSE_TAGS` (`lib/constants.js`) is the union
   of the tags `defuse_check` emits and of `action_exports._DEFUSED_TAGS`
   (`backend/tests/test_defuse_tags_in_sync.py`).
-- **Auth is PIN + session cookie**: Set `ADMIN_PIN=<6-digit>` in the env before the first start
-  so the bootstrap promotes that PIN to admin (idempotent; no auto-generation if unset).
+- **Auth is PIN + session cookie**: Set `ADMIN_PIN` (6 digits, or a long code of 12+ characters
+  with a letter) in the env before the first start; no auto-generation if unset. Changing it and
+  restarting replaces the admin's code in place (same account, same investigations).
   Each investigation is owned by a user; the WebSocket and every `/api/*` route check ownership.
   The session cookie is host-only by default; set `BOUNCE_COOKIE_DOMAIN=.<parent>` (e.g.
   `.alexandre-pinoteau.fr`) so it's shared across the D3 deep-link subdomains

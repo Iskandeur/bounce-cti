@@ -1531,6 +1531,7 @@ a.auth-btn { display: inline-block; text-align: center; text-decoration: none; }
   outline: none;
   transition: border-color 150ms ease;
 }
+.auth-pin-input.long { font-size: 16px; letter-spacing: 1px; }
 .auth-pin-input:focus { border-color: var(--primary); }
 /* The large button of a form or a dialog. Its colours come from the button
    rules (.btn-primary, .btn-danger, or the neutral outline). */
